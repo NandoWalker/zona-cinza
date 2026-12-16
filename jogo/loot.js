@@ -1,4 +1,6 @@
-// Sorteio de loot dos locais do mapa, pelas tabelas de dados/tipos.js (TIPOS_LOCAIS).
+// Sorteio de loot dos locais do mapa.
+// Lugar único (dados/unicos.js, LOCAIS_UNICOS) usa a própria tabela;
+// os demais usam a tabela do tipo (dados/tipos.js, TIPOS_LOCAIS).
 // Enquanto as tabelas estiverem vazias, o sorteio devolve lista vazia.
 //
 //   Loot.gerar('riacho')                  -> lista de { item, qtd } sorteados
@@ -37,11 +39,17 @@
     return t;
   }
 
-  function gerar(tipoId, opcoes) {
+  // Tabela de loot de um local: a dele, se for único; senão, a do tipo.
+  function tabelaDoLocal(local) {
+    const u = globalThis.LOCAIS_UNICOS && globalThis.LOCAIS_UNICOS[local.id];
+    return u ? u.loot : tipo(local.tipo).loot;
+  }
+
+  function sortear(tabela, opcoes) {
     const o = opcoes || {};
     const rng = o.rng || (o.semente !== undefined ? rngSemente(o.semente) : Math.random);
     const achados = [];
-    for (const linha of tipo(tipoId).loot) {
+    for (const linha of tabela) {
       if (rng() < linha.chance) {
         const [min, max] = linha.qtd;
         achados.push({
@@ -53,8 +61,12 @@
     return achados;
   }
 
+  function gerar(tipoId, opcoes) {
+    return sortear(tipo(tipoId).loot, opcoes);
+  }
+
   function gerarDoLocal(local, dia) {
-    return gerar(local.tipo, { semente: hash(local.id + ':' + (dia || 0)) });
+    return sortear(tabelaDoLocal(local), { semente: hash(local.id + ':' + (dia || 0)) });
   }
 
   function possivel(tipoId) {
@@ -65,19 +77,28 @@
     }));
   }
 
+  function validarTabela(id, tabela, erros) {
+    for (const l of tabela) {
+      if (globalThis.ITENS && !globalThis.ITENS[l.item]) erros.push(`${id}: item inexistente "${l.item}"`);
+      if (!(l.chance > 0 && l.chance <= 1)) erros.push(`${id}/${l.item}: chance fora de 0–1`);
+      if (!(l.qtd[0] >= 1 && l.qtd[1] >= l.qtd[0])) erros.push(`${id}/${l.item}: quantidade inválida`);
+    }
+  }
+
   function validar() {
     const erros = [];
     for (const [id, t] of Object.entries(globalThis.TIPOS_LOCAIS)) {
       if (!t.icone) erros.push(`${id}: sem ícone`);
       if (![1, 2, 3, 4].includes(t.nivel)) erros.push(`${id}: nível inválido`);
-      for (const l of t.loot) {
-        if (globalThis.ITENS && !globalThis.ITENS[l.item]) erros.push(`${id}: item inexistente "${l.item}"`);
-        if (!(l.chance > 0 && l.chance <= 1)) erros.push(`${id}/${l.item}: chance fora de 0–1`);
-        if (!(l.qtd[0] >= 1 && l.qtd[1] >= l.qtd[0])) erros.push(`${id}/${l.item}: quantidade inválida`);
-      }
+      validarTabela(id, t.loot, erros);
+    }
+    const ids = globalThis.LOCAIS ? new Set(globalThis.LOCAIS.map((l) => l.id)) : null;
+    for (const [id, u] of Object.entries(globalThis.LOCAIS_UNICOS || {})) {
+      if (ids && !ids.has(id)) erros.push(`único "${id}": não existe em locais.js`);
+      validarTabela(id, u.loot, erros);
     }
     return erros;
   }
 
-  globalThis.Loot = { gerar, gerarDoLocal, possivel, validar, rngSemente, hash };
+  globalThis.Loot = { gerar, gerarDoLocal, tabelaDoLocal, possivel, validar, rngSemente, hash };
 })();

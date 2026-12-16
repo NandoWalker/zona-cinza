@@ -5,7 +5,8 @@
 //   L('id_do_item', chance, min, max)
 //   chance -> probabilidade de aparecer numa revista (0 a 1; 0.5 = 50%)
 //   min/max -> quantidade quando aparece
-// Todo local do mapa com o mesmo tipo usa a mesma tabela.
+// Todo local do mapa com o mesmo tipo usa a mesma tabela,
+// exceto os lugares únicos (dados/unicos.js), que têm tabela própria.
 //
 // nivel -> quando o ícone aparece no mapa: 1 sempre; 2, 3 e 4 conforme o zoom aproxima.
 // grupo -> cor do ícone (assentamento, natureza, agua, militar, industrial, radiacao).

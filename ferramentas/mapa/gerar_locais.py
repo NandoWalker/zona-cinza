@@ -140,6 +140,7 @@ class Registro:
             inventado=False, id_=None):
         x, y = km(lon, lat)
         self.cont_tipo[tipo] += 1
+        id_ = id_ or ID_FIXO.get((tipo, original))
         loc = {"id": id_ or f"{tipo}-{self.cont_tipo[tipo]:04d}", "nome": nome, "tipo": tipo,
                "lat": round(float(lat), 5), "lon": round(float(lon), 5)}
         if nivel:
@@ -176,6 +177,15 @@ ASSENT = {"cidade", "cidade_fantasma", "vila", "vilarejo", "aldeia_abandonada"}
 R = Registro()
 
 # ---------------------------------------------------------------- 1. pontos da lore (coordenadas dos dados)
+# Lugares únicos que vêm dos dados (não da lista abaixo): id fixo, usado em jogo/dados/unicos.js.
+ID_FIXO = {
+    ("cidade_fantasma", "Поліське"): "poliske",
+    ("cidade", "Славутич"): "slavutych",
+    ("cidade", "Чернігів"): "chernihiv",
+    ("aldeia_abandonada", "Залісся"): "zalissia",
+    ("aldeia_abandonada", "Паришів"): "paryshiv",
+}
+
 ESPECIAIS = [
     ("usina", "Usina de Chornobyl", "usina", 51.38960, 30.10422, 1, "Чорнобильська АЕС",
      "Usina nuclear onde o reator 4 explodiu em 26 de abril de 1986."),
