@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sinal de Vostok — Mapa da Zona</title>
-  <meta name="claude:search" content="Mapa ilustrado e escuro da região de Chornobyl para um jogo de sobrevivência, com a Zona de Exclusão no centro. Arrastar e dar zoom revela cidades, aldeias abandonadas, fazendas, riachos, bases militares e outros locais.">
+  <meta name="claude:search" content="Mapa ilustrado e escuro da região de Chornobyl para um jogo de sobrevivência, com a Zona de Exclusão no centro. Arrastar e dar zoom revela cidades, aldeias abandonadas, fazendas, riachos, bases militares e outros locais; cada local mostra o que pode ser encontrado nele.">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap">
   <style>
@@ -51,12 +51,16 @@
     .t-floresta_vermelha { color: #d2654d !important; }
 
     .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #1d1c18; color: #ded2aa; border: 1px solid #4a4536; }
-    .leaflet-popup-content { font: 400 13px/1.35 "Courier Prime", "Courier New", monospace; margin: 11px 14px; min-width: 200px; }
+    .leaflet-popup-content { font: 400 13px/1.35 "Courier Prime", "Courier New", monospace; margin: 11px 14px; min-width: 300px; }
     .leaflet-popup-content h3 { font: 700 15px "Courier Prime", "Courier New", monospace; margin: 0 0 2px; color: #eee3bd; }
     .leaflet-popup-content .tipo { color: #b5ab8c; }
     .leaflet-popup-content .orig { color: #8a8270; font-size: 12px; }
     .leaflet-popup-content .zona { color: #e07a5f; font-weight: 700; margin-top: 3px; }
     .leaflet-popup-content .desc { margin: 6px 0; }
+    .leaflet-popup-content .loot-tit { margin-top: 6px; color: #b5ab8c; font-weight: 700; }
+    .leaflet-popup-content ul { margin: 2px 0 0; padding: 0; list-style: none; columns: 2; column-gap: 14px; }
+    .leaflet-popup-content li { break-inside: avoid; font-size: 12px; }
+    .leaflet-popup-content li span { color: #8a8270; }
     .leaflet-popup-content .coord { margin-top: 6px; color: #6e6858; font-size: 11px; }
     .leaflet-container a.leaflet-popup-close-button { color: #9e9478; }
     .leaflet-bar a { background: #1d1c18; color: #ded2aa; border-bottom-color: #4a4536; }
@@ -73,6 +77,7 @@
   <div id="carregando">Carregando mapa…</div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="dados/itens.js"></script>
   <script src="dados/tipos.js"></script>
   <script src="dados/locais.js"></script>
   <script src="loot.js"></script>
@@ -116,6 +121,7 @@
 
     // ---------------------------------------------------------------- locais
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const pct = (p) => Math.round(p * 100) + '%';
 
     const LISTA = LOCAIS.map((l) => {
       const t = TIPOS_LOCAIS[l.tipo];
@@ -127,11 +133,14 @@
 
     function popup(item) {
       const { l, t } = item;
+      const loot = Loot.possivel(l.tipo)
+        .map((x) => `<li>${esc(x.nome)} <span>${pct(x.chance)}</span></li>`).join('');
       return `<h3>${esc(l.nome)}</h3>` +
         `<div class="tipo">${esc(t.nome)}</div>` +
         (l.original ? `<div class="orig">${esc(l.original)}</div>` : '') +
         (l.zona ? '<div class="zona">Dentro da Zona de Exclusão</div>' : '') +
-        (l.desc ? `<div class="desc">${esc(l.desc)}</div>` : '') +
+        `<div class="desc">${esc(l.desc || t.descricao)}</div>` +
+        `<div class="loot-tit">Pode ter:</div><ul>${loot}</ul>` +
         `<div class="coord">${l.lat.toFixed(5)}, ${l.lon.toFixed(5)}</div>`;
     }
 

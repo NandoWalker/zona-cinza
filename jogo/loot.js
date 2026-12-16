@@ -1,7 +1,7 @@
-// Sorteio de loot dos locais do mapa, pelas tabelas de dados/tipos.js (TIPOS_LOCAIS).
-// Enquanto as tabelas estiverem vazias, o sorteio devolve lista vazia.
+// Sorteio de loot dos locais do mapa.
+// Depende de dados/itens.js (ITENS) e dados/tipos.js (TIPOS_LOCAIS).
 //
-//   Loot.gerar('riacho')                  -> lista de { item, qtd } sorteados
+//   Loot.gerar('riacho')                  -> ex.: [{ item: 'agua_suja', nome: 'Água suja', qtd: 3 }]
 //   Loot.gerar('riacho', { semente: 42 }) -> mesmo resultado sempre para a mesma semente
 //   Loot.gerarDoLocal(local, dia)         -> loot de um local de locais.js num dia do jogo
 //   Loot.possivel('riacho')               -> tudo o que pode sair, com chance e quantidade
@@ -46,6 +46,7 @@
         const [min, max] = linha.qtd;
         achados.push({
           item: linha.item,
+          nome: globalThis.ITENS[linha.item].nome,
           qtd: min + Math.floor(rng() * (max - min + 1))
         });
       }
@@ -60,6 +61,7 @@
   function possivel(tipoId) {
     return tipo(tipoId).loot.map((l) => ({
       item: l.item,
+      nome: globalThis.ITENS[l.item].nome,
       chance: l.chance,
       qtd: l.qtd.slice()
     }));
@@ -71,7 +73,7 @@
       if (!t.icone) erros.push(`${id}: sem ícone`);
       if (![1, 2, 3, 4].includes(t.nivel)) erros.push(`${id}: nível inválido`);
       for (const l of t.loot) {
-        if (globalThis.ITENS && !globalThis.ITENS[l.item]) erros.push(`${id}: item inexistente "${l.item}"`);
+        if (!globalThis.ITENS[l.item]) erros.push(`${id}: item inexistente "${l.item}"`);
         if (!(l.chance > 0 && l.chance <= 1)) erros.push(`${id}/${l.item}: chance fora de 0–1`);
         if (!(l.qtd[0] >= 1 && l.qtd[1] >= l.qtd[0])) erros.push(`${id}/${l.item}: quantidade inválida`);
       }
