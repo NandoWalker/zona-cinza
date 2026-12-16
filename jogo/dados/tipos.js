@@ -1,11 +1,11 @@
 // Tipos de local do mapa. Cada tipo define o nome, o ícone e a tabela de loot.
 //
-// Tabela de loot: cada linha é sorteada sozinha.
-//   item   -> id do item em itens.js
+// As tabelas de loot estão vazias: serão preenchidas depois.
+// Formato de cada linha (use o atalho L):
+//   L('id_do_item', chance, min, max)
 //   chance -> probabilidade de aparecer numa revista (0 a 1; 0.5 = 50%)
-//   qtd    -> [mínimo, máximo] de unidades quando aparece
-// Para criar um tipo novo (ex.: outro riacho), copie um bloco e troque o id.
-// Todo local do mapa com esse tipo passa a usar a mesma tabela.
+//   min/max -> quantidade quando aparece
+// Todo local do mapa com o mesmo tipo usa a mesma tabela.
 //
 // nivel -> quando o ícone aparece no mapa: 1 sempre; 2, 3 e 4 conforme o zoom aproxima.
 // grupo -> cor do ícone (assentamento, natureza, agua, militar, industrial, radiacao).
@@ -56,324 +56,149 @@
     // ------------------------------------------------------------ assentamentos
     cidade: {
       nome: 'Cidade', grupo: 'assentamento', nivel: 1,
-      descricao: 'Cidade grande, com muitos prédios para revistar.',
-      loot: [
-        L('carne_enlatada', 0.5, 1, 3), L('conserva', 0.5, 1, 3), L('agua_limpa', 0.5, 1, 3),
-        L('pao_seco', 0.3, 1, 2), L('leite_condensado', 0.25, 1, 2),
-        L('curativo', 0.4, 1, 3), L('analgesico', 0.3, 1, 2), L('antisseptico', 0.25, 1, 2),
-        L('iodo', 0.15, 1, 2), L('kit_medico', 0.08, 1),
-        L('roupa_velha', 0.5, 1, 2), L('botas', 0.15, 1), L('casaco', 0.12, 1), L('tecido', 0.4, 1, 3),
-        L('sucata', 0.5, 2, 6), L('pregos', 0.3, 5, 20), L('fita', 0.25, 1), L('fio_cobre', 0.25, 1, 3),
-        L('pecas_eletronicas', 0.2, 1, 2), L('pilhas', 0.25, 1, 4), L('lanterna', 0.1, 1),
-        L('fosforos', 0.35, 1, 3), L('martelo', 0.1, 1), L('faca', 0.12, 1), L('radio', 0.05, 1),
-        L('gasolina', 0.1, 1, 2), L('vodka', 0.25, 1, 2), L('cigarros', 0.3, 1, 3),
-        L('pistola', 0.02, 1), L('mun_9x18', 0.05, 4, 12)
-      ]
+      loot: []
     },
     cidade_fantasma: {
       nome: 'Cidade abandonada', grupo: 'assentamento', nivel: 1,
-      descricao: 'Cidade evacuada depois do acidente. Já foi saqueada, mas ainda guarda muita coisa.',
-      loot: [
-        L('carne_enlatada', 0.25, 1, 2), L('conserva', 0.25, 1, 2), L('agua_limpa', 0.2, 1, 2),
-        L('curativo', 0.3, 1, 2), L('analgesico', 0.2, 1, 2), L('iodo', 0.2, 1, 3), L('kit_medico', 0.06, 1),
-        L('roupa_velha', 0.5, 1, 3), L('botas', 0.15, 1), L('casaco', 0.12, 1), L('tecido', 0.45, 1, 4),
-        L('sucata', 0.6, 2, 8), L('pregos', 0.35, 5, 25), L('fio_cobre', 0.35, 1, 4),
-        L('pecas_eletronicas', 0.3, 1, 3), L('pilhas', 0.2, 1, 3), L('lanterna', 0.1, 1),
-        L('fosforos', 0.25, 1, 2), L('martelo', 0.1, 1), L('chave_inglesa', 0.08, 1),
-        L('mascara_gas', 0.15, 1), L('filtro_mascara', 0.15, 1, 2), L('dosimetro', 0.08, 1),
-        L('vodka', 0.2, 1, 2), L('cigarros', 0.2, 1, 2), L('radio', 0.05, 1)
-      ]
+      loot: []
     },
     vila: {
       nome: 'Vila', grupo: 'assentamento', nivel: 3,
-      descricao: 'Vila com casas, quintais e algum comércio.',
-      loot: [
-        L('batata', 0.5, 2, 6), L('beterraba', 0.3, 1, 4), L('graos', 0.25, 1, 2), L('conserva', 0.35, 1, 3),
-        L('carne_enlatada', 0.2, 1, 2), L('agua_limpa', 0.25, 1, 2), L('agua_suja', 0.3, 1, 3),
-        L('roupa_velha', 0.45, 1, 2), L('botas', 0.12, 1), L('tecido', 0.3, 1, 3),
-        L('lenha', 0.5, 2, 6), L('madeira', 0.3, 1, 4), L('sucata', 0.3, 1, 4), L('pregos', 0.25, 5, 15),
-        L('martelo', 0.08, 1), L('machado', 0.08, 1), L('serrote', 0.06, 1), L('pa', 0.1, 1),
-        L('fosforos', 0.3, 1, 2), L('querosene', 0.12, 1), L('curativo', 0.15, 1, 2), L('ervas', 0.15, 1, 3),
-        L('vodka', 0.25, 1, 2), L('cigarros', 0.2, 1, 2),
-        L('espingarda', 0.03, 1), L('cartucho_12', 0.08, 2, 8)
-      ]
+      loot: []
     },
     vilarejo: {
       nome: 'Vilarejo', grupo: 'assentamento', nivel: 4,
-      descricao: 'Poucas casas de madeira e hortas.',
-      loot: [
-        L('batata', 0.4, 1, 4), L('beterraba', 0.2, 1, 3), L('conserva', 0.2, 1, 2), L('agua_suja', 0.3, 1, 3),
-        L('roupa_velha', 0.3, 1, 2), L('lenha', 0.5, 2, 5), L('madeira', 0.2, 1, 3), L('sucata', 0.2, 1, 3),
-        L('fosforos', 0.2, 1), L('pa', 0.06, 1), L('machado', 0.05, 1), L('ervas', 0.15, 1, 2),
-        L('vodka', 0.15, 1)
-      ]
+      loot: []
     },
     aldeia_abandonada: {
       nome: 'Aldeia abandonada', grupo: 'assentamento', nivel: 2,
-      descricao: 'Aldeia evacuada depois do acidente. Casas vazias tomadas pelo mato.',
-      loot: [
-        L('conserva', 0.2, 1, 2), L('roupa_velha', 0.35, 1, 2), L('tecido', 0.3, 1, 3),
-        L('lenha', 0.4, 2, 5), L('madeira', 0.35, 1, 4), L('sucata', 0.4, 1, 5), L('pregos', 0.25, 5, 15),
-        L('martelo', 0.06, 1), L('machado', 0.06, 1), L('pa', 0.08, 1), L('fosforos', 0.15, 1),
-        L('querosene', 0.1, 1), L('iodo', 0.05, 1), L('vodka', 0.15, 1),
-        L('espingarda', 0.02, 1), L('cartucho_12', 0.05, 2, 6)
-      ]
+      loot: []
     },
 
     // ------------------------------------------------------------ lugares da usina e da Zona
     usina: {
       nome: 'Usina nuclear', grupo: 'radiacao', nivel: 1,
-      descricao: 'Radiação muito alta.',
-      loot: [
-        L('pecas_eletronicas', 0.5, 1, 4), L('fio_cobre', 0.5, 2, 6), L('sucata', 0.6, 3, 8),
-        L('dosimetro', 0.2, 1), L('traje_protecao', 0.15, 1), L('mascara_gas', 0.3, 1),
-        L('filtro_mascara', 0.3, 1, 3), L('iodo', 0.25, 1, 3), L('antirradiacao', 0.1, 1)
-      ]
+      loot: []
     },
     radar: {
       nome: 'Radar', grupo: 'militar', nivel: 1,
-      descricao: 'Instalação militar de radar.',
-      loot: [
-        L('pecas_eletronicas', 0.7, 2, 6), L('fio_cobre', 0.6, 2, 6), L('sucata', 0.7, 3, 8),
-        L('radio', 0.15, 1), L('bateria', 0.15, 1), L('binoculo', 0.05, 1)
-      ]
+      loot: []
     },
     deposito_radioativo: {
       nome: 'Depósito radioativo', grupo: 'radiacao', nivel: 2,
-      descricao: 'Resíduos radioativos enterrados. Radiação alta.',
-      loot: [
-        L('sucata', 0.6, 2, 6), L('pecas_motor', 0.2, 1, 2), L('mascara_gas', 0.2, 1),
-        L('filtro_mascara', 0.2, 1, 2), L('traje_protecao', 0.1, 1), L('dosimetro', 0.1, 1)
-      ]
+      loot: []
     },
     cemiterio_veiculos: {
       nome: 'Cemitério de veículos', grupo: 'industrial', nivel: 3,
-      descricao: 'Veículos e máquinas abandonados.',
-      loot: [
-        L('pecas_motor', 0.7, 1, 3), L('pneu', 0.5, 1, 2), L('sucata', 0.8, 3, 8), L('bateria', 0.25, 1),
-        L('diesel', 0.2, 1, 2), L('gasolina', 0.1, 1), L('fio_cobre', 0.3, 1, 3), L('chave_inglesa', 0.15, 1)
-      ]
+      loot: []
     },
     floresta_vermelha: {
       nome: 'Floresta morta', grupo: 'radiacao', nivel: 2,
-      descricao: 'Pinheiros mortos pela radiação. Radiação alta.',
-      loot: [
-        L('madeira', 0.5, 1, 4), L('lenha', 0.4, 1, 4), L('cogumelos', 0.3, 1, 3),
-        L('frutas_silvestres', 0.2, 1, 3), L('dosimetro', 0.02, 1)
-      ]
+      loot: []
     },
 
     // ------------------------------------------------------------ militar
     base_militar: {
       nome: 'Base militar', grupo: 'militar', nivel: 2,
-      descricao: 'Instalação do exército.',
-      loot: [
-        L('racao_militar', 0.6, 1, 3), L('agua_limpa', 0.4, 1, 3),
-        L('mun_545', 0.35, 10, 30), L('fuzil', 0.06, 1), L('pistola', 0.08, 1), L('mun_9x18', 0.2, 8, 16),
-        L('granada', 0.08, 1, 2), L('capacete', 0.2, 1), L('mascara_gas', 0.3, 1), L('filtro_mascara', 0.25, 1, 2),
-        L('traje_protecao', 0.1, 1), L('kit_medico', 0.15, 1), L('curativo', 0.3, 1, 3),
-        L('botas', 0.25, 1), L('casaco', 0.2, 1), L('radio', 0.1, 1), L('binoculo', 0.1, 1),
-        L('diesel', 0.2, 1, 3), L('bateria', 0.1, 1)
-      ]
+      loot: []
     },
     posto_controle: {
       nome: 'Posto de controle', grupo: 'militar', nivel: 2,
-      descricao: 'Barreira com guarita na estrada.',
-      loot: [
-        L('racao_militar', 0.4, 1, 2), L('agua_limpa', 0.3, 1, 2), L('mun_9x18', 0.2, 4, 12),
-        L('pistola', 0.05, 1), L('mun_545', 0.15, 5, 20), L('fuzil', 0.02, 1),
-        L('dosimetro', 0.15, 1), L('mascara_gas', 0.2, 1), L('filtro_mascara', 0.2, 1),
-        L('iodo', 0.15, 1, 2), L('cigarros', 0.3, 1, 2), L('radio', 0.1, 1),
-        L('lanterna', 0.15, 1), L('pilhas', 0.15, 1, 3)
-      ]
+      loot: []
     },
     bunker: {
       nome: 'Abrigo', grupo: 'militar', nivel: 3,
-      descricao: 'Abrigo subterrâneo da defesa civil.',
-      loot: [
-        L('racao_militar', 0.6, 2, 5), L('agua_limpa', 0.6, 2, 4), L('conserva', 0.4, 1, 3),
-        L('kit_medico', 0.25, 1), L('iodo', 0.3, 1, 3), L('antirradiacao', 0.1, 1),
-        L('mascara_gas', 0.4, 1, 2), L('filtro_mascara', 0.4, 1, 3), L('traje_protecao', 0.15, 1),
-        L('dosimetro', 0.15, 1), L('lanterna', 0.2, 1), L('pilhas', 0.3, 2, 4), L('radio', 0.1, 1),
-        L('mun_545', 0.1, 10, 20), L('fuzil', 0.02, 1)
-      ]
+      loot: []
     },
     acampamento_saqueadores: {
       nome: 'Acampamento de saqueadores', grupo: 'militar', nivel: 4,
-      descricao: 'Barracas e fogueira. Quem vive aqui não gosta de visitas.',
-      loot: [
-        L('carne_enlatada', 0.4, 1, 3), L('vodka', 0.4, 1, 3), L('cigarros', 0.4, 1, 4),
-        L('mun_9x18', 0.2, 4, 12), L('cartucho_12', 0.25, 2, 8), L('mun_545', 0.1, 5, 15),
-        L('pistola', 0.06, 1), L('espingarda', 0.06, 1), L('fuzil', 0.02, 1), L('faca', 0.2, 1),
-        L('curativo', 0.2, 1, 2), L('gasolina', 0.15, 1, 2), L('sucata', 0.3, 1, 4)
-      ]
+      loot: []
     },
 
     // ------------------------------------------------------------ indústria e transporte
     estacao_trem: {
       nome: 'Estação de trem', grupo: 'industrial', nivel: 3,
-      descricao: 'Estação ferroviária com vagões parados.',
-      loot: [
-        L('sucata', 0.6, 2, 6), L('carvao', 0.5, 2, 5), L('pecas_motor', 0.15, 1),
-        L('chave_inglesa', 0.12, 1), L('martelo', 0.1, 1), L('lanterna', 0.1, 1), L('querosene', 0.15, 1),
-        L('roupa_velha', 0.2, 1), L('conserva', 0.15, 1, 2), L('cigarros', 0.15, 1, 2), L('vodka', 0.1, 1)
-      ]
+      loot: []
     },
     porto: {
       nome: 'Porto fluvial', grupo: 'industrial', nivel: 3,
-      descricao: 'Cais com barcos encalhados.',
-      loot: [
-        L('peixe', 0.3, 1, 2), L('rede_pesca', 0.25, 1), L('vara_pesca', 0.15, 1), L('corda', 0.4, 1, 2), L('sucata', 0.5, 2, 6),
-        L('diesel', 0.3, 1, 3), L('pecas_motor', 0.2, 1, 2), L('querosene', 0.15, 1)
-      ]
+      loot: []
     },
     aerodromo: {
       nome: 'Aeródromo', grupo: 'industrial', nivel: 3,
-      descricao: 'Pista e hangares.',
-      loot: [
-        L('querosene', 0.5, 1, 4), L('diesel', 0.2, 1, 2), L('pecas_motor', 0.3, 1, 3),
-        L('pecas_eletronicas', 0.3, 1, 3), L('sucata', 0.6, 2, 6), L('radio', 0.1, 1), L('bateria', 0.15, 1)
-      ]
+      loot: []
     },
     posto_gasolina: {
       nome: 'Posto de gasolina', grupo: 'industrial', nivel: 4,
-      descricao: 'Bombas de combustível na beira da estrada.',
-      loot: [
-        L('gasolina', 0.6, 1, 3), L('diesel', 0.5, 1, 3), L('querosene', 0.2, 1),
-        L('pecas_motor', 0.2, 1), L('pneu', 0.2, 1), L('bateria', 0.15, 1), L('chave_inglesa', 0.1, 1),
-        L('conserva', 0.2, 1, 2), L('agua_limpa', 0.2, 1, 2), L('cigarros', 0.25, 1, 2)
-      ]
+      loot: []
     },
     fabrica: {
       nome: 'Fábrica', grupo: 'industrial', nivel: 4,
-      descricao: 'Galpões e oficinas.',
-      loot: [
-        L('sucata', 0.8, 3, 8), L('pecas_motor', 0.3, 1, 2), L('fio_cobre', 0.3, 1, 4),
-        L('pecas_eletronicas', 0.2, 1, 2), L('chave_inglesa', 0.15, 1), L('martelo', 0.12, 1),
-        L('luvas', 0.25, 1), L('fita', 0.25, 1, 2), L('pregos', 0.4, 10, 30), L('diesel', 0.1, 1),
-        L('bateria', 0.1, 1), L('mascara_gas', 0.05, 1)
-      ]
+      loot: []
     },
     subestacao: {
       nome: 'Subestação elétrica', grupo: 'industrial', nivel: 4,
-      descricao: 'Transformadores e cabos de alta tensão.',
-      loot: [
-        L('fio_cobre', 0.7, 2, 5), L('pecas_eletronicas', 0.4, 1, 3), L('sucata', 0.5, 2, 5),
-        L('fita', 0.3, 1, 2), L('luvas', 0.2, 1), L('lanterna', 0.05, 1)
-      ]
+      loot: []
     },
     torre_radio: {
       nome: 'Torre de rádio', grupo: 'industrial', nivel: 4,
-      descricao: 'Torre de comunicação com uma casinha de equipamentos.',
-      loot: [
-        L('pecas_eletronicas', 0.6, 1, 4), L('fio_cobre', 0.4, 1, 3), L('sucata', 0.4, 1, 4),
-        L('radio', 0.1, 1), L('pilhas', 0.2, 1, 3), L('bateria', 0.1, 1)
-      ]
+      loot: []
     },
     lixao: {
       nome: 'Lixão', grupo: 'industrial', nivel: 4,
-      descricao: 'Montanhas de lixo e entulho.',
-      loot: [
-        L('sucata', 0.8, 2, 8), L('tecido', 0.3, 1, 3), L('pneu', 0.3, 1), L('pecas_eletronicas', 0.15, 1),
-        L('roupa_velha', 0.2, 1)
-      ]
+      loot: []
     },
     pedreira: {
       nome: 'Pedreira', grupo: 'industrial', nivel: 4,
-      descricao: 'Cava de areia e pedra com máquinas paradas.',
-      loot: [
-        L('sucata', 0.5, 2, 5), L('pecas_motor', 0.15, 1), L('diesel', 0.15, 1, 2), L('pa', 0.15, 1),
-        L('corda', 0.15, 1)
-      ]
+      loot: []
     },
     madeireira: {
       nome: 'Madeireira', grupo: 'industrial', nivel: 4,
-      descricao: 'Área de corte de madeira com toras empilhadas.',
-      loot: [
-        L('madeira', 0.9, 3, 8), L('lenha', 0.8, 2, 6), L('serrote', 0.15, 1), L('machado', 0.12, 1),
-        L('diesel', 0.15, 1, 2), L('pecas_motor', 0.1, 1), L('corda', 0.2, 1)
-      ]
+      loot: []
     },
     hospital: {
       nome: 'Hospital', grupo: 'assentamento', nivel: 4,
-      descricao: 'Hospital ou sanatório fora da cidade.',
-      loot: [
-        L('curativo', 0.7, 2, 5), L('antisseptico', 0.5, 1, 3), L('analgesico', 0.5, 1, 3),
-        L('kit_medico', 0.2, 1), L('iodo', 0.25, 1, 3), L('antirradiacao', 0.05, 1), L('tecido', 0.3, 1, 2)
-      ]
+      loot: []
     },
     bombeiros: {
       nome: 'Posto de bombeiros', grupo: 'industrial', nivel: 3,
-      descricao: 'Garagem de caminhões de bombeiro.',
-      loot: [
-        L('mascara_gas', 0.4, 1), L('filtro_mascara', 0.3, 1, 2), L('machado', 0.3, 1), L('corda', 0.3, 1, 2),
-        L('kit_medico', 0.15, 1), L('traje_protecao', 0.1, 1), L('diesel', 0.2, 1, 2), L('lanterna', 0.2, 1)
-      ]
+      loot: []
     },
 
     // ------------------------------------------------------------ campo e floresta
     fazenda: {
       nome: 'Fazenda coletiva', grupo: 'natureza', nivel: 4,
-      descricao: 'Galpões, silos e máquinas agrícolas.',
-      loot: [
-        L('batata', 0.6, 2, 5), L('graos', 0.5, 1, 3), L('beterraba', 0.4, 1, 4), L('mel', 0.1, 1),
-        L('carne_crua', 0.1, 1, 2), L('diesel', 0.25, 1, 3), L('pecas_motor', 0.2, 1, 2), L('pneu', 0.15, 1),
-        L('sucata', 0.5, 2, 5), L('pa', 0.15, 1), L('martelo', 0.1, 1), L('serrote', 0.08, 1),
-        L('chave_inglesa', 0.1, 1), L('corda', 0.2, 1), L('lenha', 0.3, 1, 4), L('fosforos', 0.1, 1),
-        L('vodka', 0.1, 1)
-      ]
+      loot: []
     },
     colonia_ferias: {
       nome: 'Colônia de férias', grupo: 'natureza', nivel: 4,
-      descricao: 'Chalés de madeira de um acampamento de verão.',
-      loot: [
-        L('roupa_velha', 0.4, 1, 2), L('tecido', 0.35, 1, 3), L('conserva', 0.3, 1, 2), L('agua_limpa', 0.2, 1),
-        L('curativo', 0.2, 1, 2), L('lanterna', 0.08, 1), L('pilhas', 0.1, 1, 2), L('fosforos', 0.2, 1),
-        L('madeira', 0.3, 1, 3), L('sucata', 0.2, 1, 3)
-      ]
+      loot: []
     },
     cabana_cacador: {
       nome: 'Cabana de caçador', grupo: 'natureza', nivel: 4,
-      descricao: 'Cabana isolada no meio da floresta.',
-      loot: [
-        L('carne_crua', 0.5, 1, 3), L('couro', 0.35, 1, 2), L('armadilha', 0.2, 1), L('faca', 0.15, 1),
-        L('espingarda', 0.06, 1), L('cartucho_12', 0.2, 2, 6), L('lenha', 0.6, 2, 5), L('fosforos', 0.3, 1, 2),
-        L('cogumelos', 0.3, 1, 3), L('frutas_silvestres', 0.3, 1, 3), L('vodka', 0.15, 1),
-        L('casaco', 0.1, 1), L('botas', 0.1, 1)
-      ]
+      loot: []
     },
     torre_vigia: {
       nome: 'Torre de vigia', grupo: 'natureza', nivel: 4,
-      descricao: 'Torre de observação de incêndios florestais.',
-      loot: [
-        L('binoculo', 0.2, 1), L('radio', 0.06, 1), L('agua_limpa', 0.15, 1), L('conserva', 0.15, 1),
-        L('lanterna', 0.1, 1), L('pilhas', 0.15, 1, 2), L('fosforos', 0.2, 1), L('sucata', 0.3, 1, 3)
-      ]
+      loot: []
     },
 
     // ------------------------------------------------------------ água
     riacho: {
       nome: 'Riacho', grupo: 'agua', nivel: 4,
-      descricao: 'Água corrente. Dá para pescar.',
-      loot: [L('agua_suja', 0.95, 2, 5), L('peixe', 0.55, 1, 3)]
+      loot: []
     },
     rio: {
       nome: 'Rio', grupo: 'agua', nivel: 4,
-      descricao: 'Margem de rio. Dá para pescar.',
-      loot: [L('agua_suja', 0.95, 3, 6), L('peixe', 0.7, 1, 4)]
+      loot: []
     },
     lago: {
       nome: 'Lago', grupo: 'agua', nivel: 4,
-      descricao: 'Água parada. Dá para pescar.',
-      loot: [L('agua_suja', 0.95, 2, 5), L('peixe', 0.6, 1, 3)]
+      loot: []
     },
     pantano: {
       nome: 'Pântano', grupo: 'agua', nivel: 4,
-      descricao: 'Terreno alagado com turfa e frutas silvestres.',
-      loot: [
-        L('agua_suja', 0.8, 1, 4), L('ervas', 0.4, 1, 3), L('frutas_silvestres', 0.4, 1, 4),
-        L('turfa', 0.5, 1, 4), L('cogumelos', 0.2, 1, 2)
-      ]
+      loot: []
     }
   };
 
