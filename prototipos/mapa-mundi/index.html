@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sinal de Vostok — Mapa da Zona</title>
+  <meta name="claude:search" content="Mapa ilustrado e escuro da Zona de Exclusão de Chornobyl, em estilo pintado de jogo de sobrevivência. Dá para arrastar e dar zoom; ícones marcam Prypiat, a usina, o radar Duga-1, o posto Leliv e Chornobyl. Parecido com o mapa-múndi de um jogo de exploração pós-apocalíptico.">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@700&display=swap">
+  <style>
+    html, body { margin: 0; height: 100%; background: #0d0d0b; overflow: hidden; }
+    #mapa { position: absolute; inset: 0; background: #0d0d0b; }
+    #carregando {
+      position: absolute; inset: 0; display: grid; place-items: center; z-index: 900;
+      color: #d6c89c; font: 700 16px "Courier Prime", "Courier New", monospace; pointer-events: none;
+    }
+    /* Escurecimento nas bordas da tela */
+    #vinheta {
+      position: absolute; inset: 0; z-index: 500; pointer-events: none;
+      background: radial-gradient(ellipse at center, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%);
+    }
+    .poi { background: none; border: none; }
+    .poi .anel {
+      position: absolute; left: -16px; top: -16px; width: 32px; height: 32px;
+      border-radius: 50%; background: rgba(26, 25, 22, .92); border: 2.5px solid #d6c89c;
+      box-shadow: 0 0 0 3px rgba(0,0,0,.35); box-sizing: border-box;
+      display: grid; place-items: center; cursor: pointer;
+    }
+    .poi .anel:hover { background: #3a362c; }
+    .poi .anel svg { width: 20px; height: 20px; }
+    .poi .nome {
+      position: absolute; top: 20px; left: 0; transform: translateX(-50%);
+      white-space: nowrap; color: #ded2aa; font: 700 15px "Courier Prime", "Courier New", monospace;
+      text-shadow: -1px -1px 0 #12110f, 1px -1px 0 #12110f, -1px 1px 0 #12110f, 1px 1px 0 #12110f,
+                   0 0 4px #000, 0 0 8px #000;
+      pointer-events: none;
+    }
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #1d1c18; color: #ded2aa; border: 1px solid #4a4536; }
+    .leaflet-popup-content { font: 700 14px "Courier Prime", "Courier New", monospace; margin: 10px 14px; }
+    .leaflet-popup-content small { display: block; color: #9e9478; font-weight: 400; margin-top: 3px; }
+    .leaflet-container a.leaflet-popup-close-button { color: #9e9478; }
+    .leaflet-bar a { background: #1d1c18; color: #ded2aa; border-bottom-color: #4a4536; }
+    .leaflet-bar a:hover { background: #2c2a23; }
+    .leaflet-bar { border: 1px solid #4a4536 !important; }
+    .leaflet-control-attribution {
+      background: rgba(13, 13, 11, .75) !important; color: #8a8270 !important; font-size: 10px;
+    }
+    .leaflet-control-attribution a { color: #b5ab8c !important; }
+  </style>
+</head>
+<body>
+  <div id="mapa"></div>
+  <div id="vinheta"></div>
+  <div id="carregando">Carregando mapa…</div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script>
+  {
+    // Mesma projeção usada para gerar a imagem (ferramentas/mapa/gerar_mapa_ilustrado.py).
+    const W = 4096, H = 2484;
+    const LON0 = 29.15, LAT1 = 51.60;
+    const PX_GRAU_X = 2677.124183006534, PX_GRAU_Y = 4282.669364417306;
+    const ponto = (lat, lon) => L.latLng(-(LAT1 - lat) * PX_GRAU_Y, (lon - LON0) * PX_GRAU_X);
+
+    const limites = L.latLngBounds([[-H, 0], [0, W]]);
+    const mapa = L.map('mapa', {
+      crs: L.CRS.Simple,
+      zoomControl: false,
+      zoomSnap: 0.25,
+      zoomDelta: 0.5,
+      minZoom: -5,
+      maxZoom: 1.5,
+      maxBoundsViscosity: 0.8,
+      attributionControl: true
+    });
+    L.control.zoom({ position: 'topright' }).addTo(mapa);
+    mapa.attributionControl.setPrefix(false);
+    mapa.attributionControl.addAttribution(
+      'Mapa gerado a partir de dados do Overture Maps Foundation · © OpenStreetMap contributors (ODbL) · ' +
+      '© ESA WorldCover project (CC BY 4.0) · Microsoft ML Buildings (ODbL)'
+    );
+
+    const imagem = L.imageOverlay('zona_base.jpg', limites).addTo(mapa);
+    imagem.on('load', () => document.getElementById('carregando').remove());
+
+    // Zoom mínimo = mapa inteiro na tela.
+    function zoomInteiro() {
+      mapa.options.minZoom = -5;
+      return mapa.getBoundsZoom(limites);
+    }
+    mapa.fitBounds(limites, { animate: false });
+    mapa.setMinZoom(zoomInteiro());
+    mapa.setMaxBounds(limites.pad(0.05));
+    window.addEventListener('resize', () => mapa.setMinZoom(zoomInteiro()));
+
+    const C = '#d6c89c', V = '#962e24';
+    const SIMBOLO = {
+      cidade: `<svg viewBox="0 0 20 20"><rect x="3" y="9" width="4" height="8" fill="${C}"/><rect x="8" y="4" width="4" height="13" fill="${C}"/><rect x="13" y="11" width="4" height="6" fill="${C}"/></svg>`,
+      usina: `<svg viewBox="0 0 20 20"><g fill="${C}"><path d="M10 10 L4.8 1 A10.4 10.4 0 0 1 15.2 1 Z"/><path d="M10 10 L20.4 10 A10.4 10.4 0 0 1 15.2 19 Z" transform="rotate(0 10 10)"/><path d="M10 10 L4.8 19 A10.4 10.4 0 0 1 -0.4 10 Z"/></g><circle cx="10" cy="10" r="2.6" fill="#1a1916"/><circle cx="10" cy="10" r="1.6" fill="${C}"/></svg>`,
+      radar: `<svg viewBox="0 0 20 20" stroke="${C}" stroke-width="2"><line x1="10" y1="2" x2="10" y2="18"/><line x1="4" y1="5" x2="16" y2="5" stroke-width="1.6"/><line x1="4" y1="10" x2="16" y2="10" stroke-width="1.6"/><line x1="4" y1="15" x2="16" y2="15" stroke-width="1.6"/></svg>`,
+      posto: `<svg viewBox="0 0 20 20"><rect x="1" y="7" width="18" height="6" fill="${C}"/><rect x="5" y="7" width="3" height="6" fill="${V}"/><rect x="11" y="7" width="3" height="6" fill="${V}"/></svg>`
+    };
+
+    // Ícones de teste (os mesmos da amostra aprovada).
+    const LOCAIS = [
+      { nome: 'Prypiat', original: 'Прип’ять', lat: 51.40597, lon: 30.0574, tipo: 'cidade' },
+      { nome: 'Usina de Chornobyl', original: 'Чорнобильська АЕС', lat: 51.3896, lon: 30.10422, tipo: 'usina' },
+      { nome: 'Duga-1', original: 'ЗРЛС «Дуга-1»', lat: 51.30464, lon: 30.06561, tipo: 'radar' },
+      { nome: 'Posto Leliv', original: 'КПП Лелів', lat: 51.29798, lon: 30.18794, tipo: 'posto' },
+      { nome: 'Chornobyl', original: 'Чорнобиль', lat: 51.27055, lon: 30.21956, tipo: 'cidade' }
+    ];
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    LOCAIS.forEach((l) => {
+      L.marker(ponto(l.lat, l.lon), {
+        icon: L.divIcon({
+          className: 'poi',
+          html: `<span class="anel">${SIMBOLO[l.tipo]}</span><span class="nome">${esc(l.nome)}</span>`,
+          iconSize: [0, 0]
+        })
+      }).addTo(mapa).bindPopup(
+        `${esc(l.nome)}<small>${esc(l.original)} · ${l.lat.toFixed(5)}, ${l.lon.toFixed(5)}</small>`,
+        { offset: [0, -14] }
+      );
+    });
+  }
+  </script>
+</body>
+</html>
