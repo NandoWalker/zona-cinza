@@ -1,2 +1,5 @@
 pyarrow>=26
 shapely>=2.2
+numpy
+scipy
+pillow
