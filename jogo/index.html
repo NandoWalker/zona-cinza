@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sinal de Vostok — Mapa da Zona</title>
-  <meta name="claude:search" content="Mapa ilustrado e escuro da região de Chornobyl para um jogo de sobrevivência, com a Zona de Exclusão no centro. Arrastar e dar zoom revela cidades, aldeias abandonadas, fazendas, riachos, bases militares e outros locais.">
+  <meta name="claude:search" content="Mapa ilustrado e escuro da região de Chornobyl para um jogo de sobrevivência, com a Zona de Exclusão no centro. Clicar no mapa mostra a rota a pé e o tempo da viagem; o personagem anda e o relógio do jogo avança. Zoom revela cidades, aldeias abandonadas, riachos e outros locais.">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap">
   <style>
@@ -65,24 +65,69 @@
     .leaflet-bar { border: 1px solid #4a4536 !important; }
     .leaflet-control-attribution { background: rgba(13, 13, 11, .75) !important; color: #8a8270 !important; font-size: 10px; }
     .leaflet-control-attribution a { color: #b5ab8c !important; }
+
+    /* Relógio, painel de viagem e personagem */
+    #relogio {
+      position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 800; pointer-events: none;
+      background: rgba(29, 28, 24, .94); border: 1px solid #4a4536; color: #eee3bd;
+      font: 700 18px/1 "Courier Prime", "Courier New", monospace; padding: 8px 16px; letter-spacing: .5px;
+    }
+    #painel {
+      position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); z-index: 800;
+      background: rgba(29, 28, 24, .96); border: 1px solid #4a4536; color: #ded2aa; box-shadow: 0 4px 18px rgba(0,0,0,.6);
+      font: 400 14px/1.4 "Courier Prime", "Courier New", monospace; padding: 12px 16px; min-width: 260px; max-width: min(420px, 90vw);
+    }
+    #painel[hidden] { display: none; }
+    #painel .titulo { font-weight: 700; font-size: 16px; color: #eee3bd; }
+    #painel .sub { color: #9e9478; font-size: 13px; }
+    #painel .aviso { color: #d9b56a; }
+    #painel .erro { color: #e07a5f; font-weight: 700; }
+    #painel .botoes { display: flex; gap: 8px; margin-top: 10px; }
+    #painel button {
+      flex: 1; font: 700 14px "Courier Prime", "Courier New", monospace; cursor: pointer;
+      background: #2c2a23; color: #eee3bd; border: 1px solid #6a6350; padding: 7px 0;
+    }
+    #painel button[data-acao="ir"] { background: #5a4a24; border-color: #a08a4a; }
+    #painel button:hover { filter: brightness(1.25); }
+    .jogador, .destino { background: none; border: none; }
+    .jogador .ponto {
+      position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box;
+      background: #f4e7b5; border: 3px solid #1a1916; box-shadow: 0 0 0 2px #f4e7b5, 0 0 10px 3px rgba(0,0,0,.6);
+    }
+    .jogador .pulso {
+      position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; box-sizing: border-box;
+      border: 2px solid #f4e7b5; animation: pulso 1.6s ease-out infinite;
+    }
+    @keyframes pulso { from { transform: scale(.4); opacity: .9; } to { transform: scale(1.3); opacity: 0; } }
+    .destino span {
+      position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; box-sizing: border-box; transform: rotate(45deg);
+      border: 3px solid #f4e7b5; background: rgba(26, 25, 22, .8);
+    }
   </style>
 </head>
 <body>
   <div id="mapa"></div>
   <div id="vinheta"></div>
   <div id="carregando">Carregando mapa…</div>
+  <div id="relogio"></div>
+  <div id="painel" hidden></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script src="dados/tipos.js"></script>
   <script src="dados/unicos.js"></script>
   <script src="dados/locais.js"></script>
   <script src="loot.js"></script>
+  <script src="dados/terreno.js"></script>
+  <script src="terreno.js"></script>
+  <script src="tempo.js"></script>
+  <script src="viagem.js"></script>
   <script>
   {
     // Projeção da imagem (jogo/mapa/projecao.json, gerada por gerar_mapa_ilustrado.py).
     const W = 8192, H = 4964, LON0 = 28.69, LAT1 = 51.85;
     const PX_GRAU_X = 2677.124183006537, PX_GRAU_Y = 4278.940358624603, NIVEIS = 4;
     const ponto = (lat, lon) => L.latLng(-(LAT1 - lat) * PX_GRAU_Y, (lon - LON0) * PX_GRAU_X);
+    const geo = (ll) => ({ lat: LAT1 + ll.lat / PX_GRAU_Y, lon: LON0 + ll.lng / PX_GRAU_X });
 
     // Zoom a partir do qual cada nível de local aparece (ícone) e mostra o nome.
     const ICONE_DESDE = { 1: -99, 2: -1.75, 3: -1.0, 4: -0.25 };
@@ -148,6 +193,7 @@
         zIndexOffset: (5 - item.nivel) * 1000
       });
       m.bindPopup(() => popup(item), { offset: [0, -12], maxWidth: 380, autoPanPadding: [40, 40] });
+      m.on('click', () => Viagem.planejar(l.lat, l.lon, l.nome));
       return m;
     }
 
@@ -205,6 +251,12 @@
     }
     mapa.on('zoomend moveend', atualiza);
     atualiza();
+
+    // ---------------------------------------------------------------- personagem
+    // Ponto de partida provisório: Posto Dytiatky.
+    const partida = LOCAIS.find((l) => l.id === 'posto-dytiatky');
+    Viagem.iniciar({ mapa, ponto, geo, partida });
+    mapa.setView(ponto(partida.lat, partida.lon), -1, { animate: false });
   }
   </script>
 </body>
