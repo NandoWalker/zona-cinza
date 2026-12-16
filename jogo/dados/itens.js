@@ -34,9 +34,11 @@
     ['terra', 'Terra', 'material', 1],
     ['tijolo', 'Tijolo', 'material', 2.5],
     ['tijolo_refratario', 'Tijolo Refratário', 'material', 3.5],
+    ['cimento', 'Cimento', 'material', 25],
     ['carvao', 'Carvão', 'material', 0.5],
     ['cinzas', 'Cinzas', 'material', 0.2],
     ['fosforos', 'Fósforos', 'material', 0.02],
+    ['papel', 'Papel', 'material', 0.01],
     // ---------------------------------------------------------------- material: pano e linha
     ['trapos', 'Trapos', 'material', 0.1],
     ['trapos_limpos', 'Trapos Limpos', 'material', 0.1],
@@ -114,6 +116,7 @@
     ['cabos_eletricos', 'Cabos Elétricos', 'peca', 0.3],
     ['vela_ignicao', 'Vela de Ignição', 'peca', 0.05],
     ['pneu', 'Pneu', 'peca', 9],
+    ['pilha', 'Pilha', 'peca', 0.05],
     ['bateria_carro', 'Bateria de Carro', 'peca', 15],
     ['bateria_carro_quebrada', 'Bateria de Carro Quebrada', 'peca', 14],
     ['bateria_nuclear', 'Bateria Nuclear', 'peca', 20],
@@ -146,6 +149,7 @@
     ['sabao', 'Sabão', 'quimico', 0.1],
     ['mistura_curtimento', 'Mistura de Curtimento', 'quimico', 0.5],
     ['solucao_eletrolitica', 'Solução Eletrolítica', 'quimico', 0.5],
+    ['herbicida', 'Herbicida', 'quimico', 0.5],
 
     // ---------------------------------------------------------------- ferramenta (grupo = nome genérico que a receita pede)
     ['faca_silex', 'Faca de Sílex', 'ferramenta', 0.2, 'un', 'Faca'],
@@ -166,6 +170,7 @@
     ['kit_ferro', 'Kit de Ferramentas de Ferro', 'ferramenta', 5, 'un', 'Kit de Ferramentas'],
     ['kit_aco', 'Kit de Ferramentas de Aço', 'ferramenta', 4.5, 'un', 'Kit de Ferramentas'],
     ['serra_metal', 'Serra de Metal', 'ferramenta', 1.5, 'un', 'Serra'],
+    ['gazua', 'Gazua', 'ferramenta', 0.05],
     ['agulha', 'Agulha', 'ferramenta', 0.005],
     ['soldador', 'Soldador', 'ferramenta', 12],
     ['bigorna', 'Bigorna', 'ferramenta', 40],
@@ -177,6 +182,10 @@
     // ---------------------------------------------------------------- iluminação
     ['tocha', 'Tocha', 'iluminacao', 0.6],
     ['vela_lata', 'Vela de Lata', 'iluminacao', 0.2],
+    ['lanterna_dinamo', 'Lanterna a Dínamo', 'iluminacao', 0.3],
+    ['lanterna_pilha', 'Lanterna a Pilha', 'iluminacao', 0.35],
+    ['lanterna_bateria', 'Lanterna de Bateria Pesada', 'iluminacao', 1.2],
+    ['refletor', 'Refletor', 'iluminacao', 1.5],
     ['holofote', 'Holofote', 'iluminacao', 2],
 
     // ---------------------------------------------------------------- arma
@@ -421,7 +430,8 @@
     // pedaços de "A/B" em que o B só tem sentido com o começo do A
     'Picada': 'carne_picada', 'Grosso': 'couro_grosso', 'Aviação': 'pecas_aviacao',
     // nomes usados na desmontagem de veículos
-    'Peças de Bicicleta': 'pecas_bicicleta', 'Vela de Ignição': 'vela_ignicao'
+    'Peças de Bicicleta': 'pecas_bicicleta', 'Vela de Ignição': 'vela_ignicao',
+    'Pilhas': 'pilha', 'Gazuas': 'gazua'
   };
   ITENS_GRUPOS['Frutas'] = ITENS_GRUPOS['Fruta'];
 

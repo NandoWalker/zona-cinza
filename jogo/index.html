@@ -134,7 +134,65 @@
     #rodape button svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
     #rodape button:hover { background: #221f19; color: #eee3bd; }
     #rodape button.ativo { background: #2e281b; color: #f4e7b5; box-shadow: inset 0 3px 0 #a08a4a; }
-    body.acampado #painel { display: none; }
+    body.acampado #painel, body.inv-aberto #painel { display: none; }
+
+    /* Inventário */
+    #inventario { position: absolute; left: 0; right: 0; top: 0; bottom: 64px; z-index: 750; }
+    #inventario[hidden] { display: none; }
+    #inv-fundo { position: absolute; inset: 0; background: rgba(8, 8, 6, .72); }
+    #inv-painel {
+      position: absolute; left: 50%; top: calc(50% + 18px); transform: translate(-50%, -50%);
+      width: min(920px, 95vw); height: min(580px, calc(100% - 56px));
+      display: grid; grid-template-rows: auto auto 1fr;
+      background: #181713; border: 1px solid #5a5440; box-shadow: 0 10px 40px rgba(0,0,0,.75);
+      font: 400 14px/1.4 "Courier Prime", "Courier New", monospace; color: #ded2aa;
+    }
+    .inv-cab {
+      display: grid; grid-template-columns: 1fr minmax(210px, 280px) 40px; align-items: center; gap: 16px;
+      padding: 12px 14px; border-bottom: 1px solid #3a362c;
+    }
+    .inv-cab h2 { margin: 0; font-size: 21px; color: #f4e7b5; }
+    .inv-moch { color: #b5ab8c; font-size: 13px; margin-top: 2px; }
+    .inv-peso-txt { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 5px; }
+    .inv-peso-txt span { color: #9e9478; }
+    .inv-peso-txt b { color: #eee3bd; }
+    .inv-peso-barra { height: 10px; background: #12110f; border: 1px solid #4a4536; }
+    .inv-peso-barra span { display: block; height: 100%; background: #a08a4a; transition: width .15s; }
+    .inv-peso-box.excesso .inv-peso-txt b { color: #e07a5f; }
+    .inv-peso-box.excesso .inv-peso-barra span { background: #c0533f; }
+    .inv-abas {
+      display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 12px;
+      border-bottom: 1px solid #3a362c; background: #14130f;
+    }
+    .inv-aba {
+      cursor: pointer; padding: 5px 10px; background: #1d1c18; color: #9e9478;
+      border: 1px solid #3a362c; font: 700 12px "Courier Prime", monospace;
+    }
+    .inv-aba:hover { color: #eee3bd; background: #2c2a23; }
+    .inv-aba.sel { background: #5a4a24; color: #f4e7b5; border-color: #a08a4a; }
+    .inv-item {
+      display: grid; grid-template-columns: 1fr auto 74px; align-items: center; gap: 10px;
+      width: 100%; text-align: left; padding: 7px 14px; cursor: pointer;
+      background: none; border: none; border-bottom: 1px dotted #28251e;
+      color: #ded2aa; font: 400 14px "Courier Prime", "Courier New", monospace;
+    }
+    .inv-item:hover { background: #2c2a23; }
+    .inv-item.sel { background: #3a3324; color: #f4e7b5; box-shadow: inset 3px 0 0 #a08a4a; }
+    .inv-iqtd { color: #d9b56a; font-weight: 700; white-space: nowrap; }
+    .inv-ipeso { color: #9e9478; font-size: 12px; text-align: right; white-space: nowrap; }
+    .inv-tag { color: #b6c49a; font-size: 12px; }
+    .inv-vazio { padding: 18px 14px; color: #8a8270; }
+    .inv-acoes { margin-top: 14px; display: grid; gap: 8px; }
+    .inv-acoes .bp-acao { margin-top: 0; }
+    .inv-largar { display: flex; gap: 8px; }
+    .inv-btn-sec {
+      flex: 1; padding: 8px 10px; cursor: pointer; background: #26241e; color: #ded2aa;
+      border: 1px solid #4a4536; font: 700 13px "Courier Prime", monospace;
+    }
+    .inv-btn-sec:hover { background: #333026; color: #f4e7b5; }
+    .inv-btn-sec.perigo { color: #e07a5f; border-color: #6b3b30; }
+    .inv-btn-sec.perigo:hover { background: #3b221c; }
+    .inv-msg { margin-top: 10px; color: #b6c49a; font-size: 13px; text-align: center; }
 
     /* Acampamento */
     #acampamento { position: absolute; left: 0; right: 0; top: 0; bottom: 64px; z-index: 700; background: #0d0d0b; overflow: hidden; }
@@ -244,6 +302,7 @@
   </div>
   <div id="painel" hidden></div>
   <div id="acampamento" hidden></div>
+  <div id="inventario" hidden></div>
   <nav id="rodape">
     <button data-menu="personagem"><svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21c0-4.5 3.6-7.5 8-7.5s8 3 8 7.5"/></svg>Personagem</button>
     <button data-menu="diario"><svg viewBox="0 0 24 24"><path d="M5 3.5h12a2 2 0 0 1 2 2V21H7a2 2 0 0 1-2-2z"/><path d="M5 18.5a2 2 0 0 1 2-2h12M9 7.5h6M9 11h6"/></svg>Diário</button>
@@ -256,12 +315,15 @@
   <script src="dados/tipos.js"></script>
   <script src="dados/unicos.js"></script>
   <script src="dados/locais.js"></script>
+  <script src="dados/itens.js"></script>
+  <script src="dados/veiculos.js"></script>
   <script src="loot.js"></script>
   <script src="dados/terreno.js"></script>
   <script src="terreno.js"></script>
   <script src="tempo.js"></script>
   <script src="status.js"></script>
   <script src="viagem.js"></script>
+  <script src="inventario.js"></script>
   <script src="dados/bancadas.js"></script>
   <script src="acampamento/arte.js"></script>
   <script src="acampamento.js"></script>
@@ -415,8 +477,10 @@
     mapa.setView(ponto(partida.lat, partida.lon), -1, { animate: false });
 
     // ---------------------------------------------------------------- rodapé
-    // Só o Acampamento funciona por enquanto; os outros menus ainda não têm função.
+    // Acampamento e Inventário funcionando; os outros menus ainda não têm função.
+    Inventario.iniciar();
     Acampamento.iniciar();
+    document.querySelector('#rodape [data-menu="inventario"]').addEventListener('click', () => Inventario.alternar());
     document.querySelector('#rodape [data-menu="acampamento"]').addEventListener('click', () => Acampamento.alternar());
   }
   </script>

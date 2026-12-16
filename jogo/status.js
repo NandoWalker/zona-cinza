@@ -43,10 +43,22 @@
 
   const podeAgir = () => valores.cansaco > 0 && valores.vida > 0;
 
+  // Altera barras diretamente (comer, beber, curar, descansar), limitando entre 0 e 100%.
+  function alterar(delta) {
+    if (!delta) return;
+    let mudou = false;
+    for (const barra of ['vida', 'fome', 'agua', 'cansaco']) {
+      if (!delta[barra]) continue;
+      const novo = Math.min(100, Math.max(0, valores[barra] + delta[barra]));
+      if (novo !== valores[barra]) { valores[barra] = novo; mudou = true; }
+    }
+    if (mudou) for (const f of ouvintes) f({ ...valores });
+  }
+
   globalThis.Status = {
     GASTO_POR_HORA, DANO_VIDA_POR_HORA,
     get valores() { return { ...valores }; },
-    gastar, horasAteParar, podeAgir,
+    gastar, alterar, horasAteParar, podeAgir,
     ouvir(f) { ouvintes.push(f); }
   };
 })();

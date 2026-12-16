@@ -166,6 +166,7 @@
   // ---------------------------------------------------------------- abrir e fechar
   function abrir() {
     if (aberto) return;
+    if (globalThis.Inventario && Inventario.aberto) Inventario.fechar();
     aberto = true;
     raiz.hidden = false;
     document.body.classList.add('acampado');
