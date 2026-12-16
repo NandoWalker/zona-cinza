@@ -1,7 +1,8 @@
 // Movimento do personagem pelo mapa.
 //   * Clique no mapa ou num local -> mostra a rota (melhor caminho a pé) e o tempo da viagem.
 //   * "Ir" confirma; "Cancelar" descarta. Enquanto a rota é mostrada, o personagem fica parado.
-//   * Andando, o relógio avança pelo tempo real da caminhada (Tempo, Terreno).
+//   * Andando, o relógio avança pelo tempo real da caminhada (Tempo, Terreno)
+//     e as barras do personagem caem (Status). Com Cansaço ou Vida em 0% ele para.
 //
 //   Viagem.iniciar({ mapa, ponto, geo, partida: { lat, lon, nome } })
 //     ponto(lat, lon) -> L.LatLng do mapa;  geo(latLng) -> { lat, lon }
@@ -51,6 +52,10 @@
   // ---------------------------------------------------------------- planejar e confirmar
   function planejar(lat, lon, nome) {
     if (!pronto) return;
+    if (!Status.podeAgir()) {
+      mostrar(`<div class="erro">${motivoParado()}</div>`);
+      return;
+    }
     const r = Terreno.rota(pos.lat, pos.lon, lat, lon);
     previa = { rota: r, nome };
     if (!r) {
@@ -108,7 +113,7 @@
     ultimo = agora;
     if (viagem && !previa && dt > 0) {
       const r = viagem.rota;
-      const dh = Math.min(dt / Tempo.SEGUNDOS_POR_HORA, r.horas - viagem.h);
+      const dh = Math.min(dt / Tempo.SEGUNDOS_POR_HORA, r.horas - viagem.h, Status.horasAteParar('andar'));
       viagem.h += dh;
       const visivel = mapa.getBounds().contains(marcador.getLatLng());
       const p = posicaoEm(r, viagem.h);
@@ -116,10 +121,12 @@
       marcador.setLatLng(ponto(pos.lat, pos.lon));
       linhaViagem.setLatLngs([ponto(pos.lat, pos.lon)].concat(r.pontos.slice(p.k + 1).map((q) => ponto(q.lat, q.lon))));
       Tempo.avancar(dh * 60);
+      Status.gastar('andar', dh);
       if (visivel && !mapa.getBounds().pad(-0.15).contains(marcador.getLatLng())) {
         mapa.panTo(marcador.getLatLng(), { animate: true, duration: 0.6 });
       }
-      if (viagem.h >= r.horas - 1e-9) chegou();
+      if (!Status.podeAgir()) parou();
+      else if (viagem.h >= r.horas - 1e-9) chegou();
       else painelViagem(r.km - p.km, r.horas - viagem.h);
     }
     if (avisoAte && agora > avisoAte && !viagem && !previa) { avisoAte = 0; esconder(); }
@@ -140,6 +147,18 @@
     marcaDestino.remove();
     mostrar(`<div class="titulo">Chegou${nome ? ': ' + esc(nome) : ''}</div>`);
     avisoAte = performance.now() + 3000;
+  }
+
+  function motivoParado() {
+    return Status.valores.vida <= 0 ? 'Vida em 0%: o personagem não consegue fazer nada.'
+                                    : 'Cansaço em 0%: o personagem não consegue fazer nada.';
+  }
+
+  function parou() {
+    viagem = null;
+    linhaViagem.setLatLngs([]);
+    marcaDestino.remove();
+    mostrar(`<div class="erro">${motivoParado()}</div>`);
   }
 
   // ---------------------------------------------------------------- painel

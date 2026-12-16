@@ -89,6 +89,20 @@
     }
     #painel button[data-acao="ir"] { background: #5a4a24; border-color: #a08a4a; }
     #painel button:hover { filter: brightness(1.25); }
+    #status {
+      position: absolute; top: 12px; left: 12px; z-index: 800; pointer-events: none; width: 210px;
+      background: rgba(29, 28, 24, .94); border: 1px solid #4a4536; padding: 8px 10px;
+      font: 700 13px/1 "Courier Prime", "Courier New", monospace; color: #ded2aa;
+    }
+    #status .barra { display: grid; grid-template-columns: 62px 1fr 40px; align-items: center; gap: 6px; margin: 5px 0; }
+    #status .trilho { height: 9px; background: #12110f; border: 1px solid #3a362c; }
+    #status .cheio { display: block; height: 100%; width: 100%; }
+    #status .valor { text-align: right; }
+    #status [data-b="vida"] .cheio { background: #c0533f; }
+    #status [data-b="fome"] .cheio { background: #c99a4b; }
+    #status [data-b="agua"] .cheio { background: #5f9fb5; }
+    #status [data-b="cansaco"] .cheio { background: #b8b46a; }
+    #status .zero .nome, #status .zero .valor { color: #e07a5f; }
     .jogador, .destino { background: none; border: none; }
     .jogador .ponto {
       position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box;
@@ -110,6 +124,12 @@
   <div id="vinheta"></div>
   <div id="carregando">Carregando mapa…</div>
   <div id="relogio"></div>
+  <div id="status">
+    <div class="barra" data-b="vida"><span class="nome">Vida</span><span class="trilho"><span class="cheio"></span></span><span class="valor"></span></div>
+    <div class="barra" data-b="fome"><span class="nome">Fome</span><span class="trilho"><span class="cheio"></span></span><span class="valor"></span></div>
+    <div class="barra" data-b="agua"><span class="nome">Água</span><span class="trilho"><span class="cheio"></span></span><span class="valor"></span></div>
+    <div class="barra" data-b="cansaco"><span class="nome">Cansaço</span><span class="trilho"><span class="cheio"></span></span><span class="valor"></span></div>
+  </div>
   <div id="painel" hidden></div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -120,6 +140,7 @@
   <script src="dados/terreno.js"></script>
   <script src="terreno.js"></script>
   <script src="tempo.js"></script>
+  <script src="status.js"></script>
   <script src="viagem.js"></script>
   <script>
   {
@@ -251,6 +272,18 @@
     }
     mapa.on('zoomend moveend', atualiza);
     atualiza();
+
+    // ---------------------------------------------------------------- barras do personagem
+    function mostraStatus(v) {
+      for (const el of document.querySelectorAll('#status .barra')) {
+        const x = v[el.dataset.b], pct = Math.ceil(x);
+        el.querySelector('.cheio').style.width = x + '%';
+        el.querySelector('.valor').textContent = pct + '%';
+        el.classList.toggle('zero', pct <= 0);
+      }
+    }
+    Status.ouvir(mostraStatus);
+    mostraStatus(Status.valores);
 
     // ---------------------------------------------------------------- personagem
     // Ponto de partida provisório: Posto Dytiatky.
