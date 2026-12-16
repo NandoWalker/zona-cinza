@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sinal de Vostok — Mapa da Zona</title>
-  <meta name="claude:search" content="Mapa ilustrado e escuro da região de Chornobyl para um jogo de sobrevivência, com a Zona de Exclusão no centro. Clicar no mapa mostra a rota a pé e o tempo da viagem; o personagem anda e o relógio do jogo avança. Zoom revela cidades, aldeias abandonadas, riachos e outros locais.">
+  <meta name="claude:search" content="Mapa ilustrado e escuro da região de Chornobyl para um jogo de sobrevivência, com a Zona de Exclusão no centro. Clicar no mapa mostra a rota a pé e o tempo da viagem; o personagem anda e o relógio do jogo avança. Zoom revela cidades, aldeias abandonadas, riachos e outros locais. O acampamento abre em qualquer lugar, com as bancadas desenhadas conforme o nível.">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap">
   <style>
     html, body { margin: 0; height: 100%; background: #0d0d0b; overflow: hidden; }
-    #mapa { position: absolute; inset: 0; background: #0d0d0b; }
+    #mapa { position: absolute; inset: 0; background: #0d0d0b; z-index: 0; }
     #carregando {
       position: absolute; inset: 0; display: grid; place-items: center; z-index: 900;
       color: #d6c89c; font: 700 16px "Courier Prime", "Courier New", monospace; pointer-events: none;
@@ -73,7 +73,7 @@
       font: 700 18px/1 "Courier Prime", "Courier New", monospace; padding: 8px 16px; letter-spacing: .5px;
     }
     #painel {
-      position: absolute; bottom: 28px; left: 50%; transform: translateX(-50%); z-index: 800;
+      position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%); z-index: 800;
       background: rgba(29, 28, 24, .96); border: 1px solid #4a4536; color: #ded2aa; box-shadow: 0 4px 18px rgba(0,0,0,.6);
       font: 400 14px/1.4 "Courier Prime", "Courier New", monospace; padding: 12px 16px; min-width: 260px; max-width: min(420px, 90vw);
     }
@@ -117,6 +117,118 @@
       position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; box-sizing: border-box; transform: rotate(45deg);
       border: 3px solid #f4e7b5; background: rgba(26, 25, 22, .8);
     }
+
+    /* Rodapé */
+    #mapa, #vinheta { bottom: 64px; }
+    #rodape {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 64px; z-index: 950;
+      display: grid; grid-template-columns: repeat(5, 1fr);
+      background: #171612; border-top: 1px solid #4a4536; box-shadow: 0 -4px 14px rgba(0,0,0,.5);
+    }
+    #rodape button {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      background: none; border: none; border-right: 1px solid #2c2a23; color: #b5ab8c; cursor: pointer;
+      font: 700 12px "Courier Prime", "Courier New", monospace; letter-spacing: .5px; text-transform: uppercase;
+    }
+    #rodape button:last-child { border-right: none; }
+    #rodape button svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+    #rodape button:hover { background: #221f19; color: #eee3bd; }
+    #rodape button.ativo { background: #2e281b; color: #f4e7b5; box-shadow: inset 0 3px 0 #a08a4a; }
+    body.acampado #painel { display: none; }
+
+    /* Acampamento */
+    #acampamento { position: absolute; left: 0; right: 0; top: 0; bottom: 64px; z-index: 700; background: #0d0d0b; overflow: hidden; }
+    #acampamento[hidden] { display: none; }
+    #a-cena { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+    #a-cena .estacao { cursor: pointer; }
+    #a-cena .estacao:hover .arte { filter: brightness(1.16) drop-shadow(0 0 5px rgba(244, 231, 181, .35)); }
+    #a-cena .rotulo { cursor: pointer; font: 700 19px "Courier Prime", "Courier New", monospace; }
+    #a-cena .rotulo .r-nome { fill: rgba(22, 21, 18, .9); stroke: #4a4536; stroke-width: 1.5; }
+    #a-cena .rotulo .r-nv { fill: #4a3c1e; stroke: #a08a4a; stroke-width: 1.5; }
+    #a-cena .rotulo text { fill: #eee3bd; }
+    #a-cena .rotulo .t-nv { fill: #f4e7b5; font-size: 17px; }
+    #a-cena .rotulo.vazio .r-nv { fill: #2c2a23; stroke: #6a6350; }
+    #a-cena .rotulo.vazio .t-nv { fill: #b5ab8c; }
+    #acampamento .chama, #bancada-painel .chama { transform-box: fill-box; transform-origin: 50% 100%; animation: chama .7s ease-in-out infinite alternate; }
+    #acampamento .chama.c2, #bancada-painel .chama.c2 { animation-duration: .55s; animation-delay: -.2s; }
+    #acampamento .chama.c3, #bancada-painel .chama.c3 { animation-duration: .42s; animation-delay: -.1s; }
+    @keyframes chama { 0% { transform: scale(1, 1) skewX(0); } 50% { transform: scale(.94, 1.08) skewX(3deg); } 100% { transform: scale(1.05, .92) skewX(-3deg); } }
+    #acampamento .brilho, #bancada-painel .brilho { mix-blend-mode: screen; animation: brilho 1.4s ease-in-out infinite alternate; }
+    @keyframes brilho { from { opacity: .7; } to { opacity: 1; } }
+    #acampamento .brasa { animation: brasa 1.1s ease-in-out infinite alternate; }
+    @keyframes brasa { from { opacity: .8; } to { opacity: 1; } }
+    #acampamento .luz, #bancada-painel .luz { mix-blend-mode: screen; }
+    #acampamento .pisca { animation: brilho 1.8s ease-in-out infinite alternate; }
+    #acampamento .fumaca, #bancada-painel .fumaca { transform-box: fill-box; transform-origin: center; opacity: 0; animation: fumaca 4.2s linear infinite; }
+    @keyframes fumaca { 0% { transform: translate(0, 0) scale(.5); opacity: 0; } 15% { opacity: .32; } 100% { transform: translate(22px, -130px) scale(2.3); opacity: 0; } }
+    #a-fechar {
+      position: absolute; top: 12px; right: 12px; z-index: 5; width: 40px; height: 40px; cursor: pointer;
+      background: rgba(29, 28, 24, .94); border: 1px solid #4a4536; color: #eee3bd; font: 700 18px "Courier Prime", monospace;
+    }
+    #a-fechar:hover { background: #3a362c; }
+
+    /* Painel da estação */
+    #bancada-painel {
+      position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 10;
+      width: min(1040px, 96vw); height: min(680px, calc(100% - 24px)); display: grid; grid-template-rows: auto 1fr;
+      background: #181713; border: 1px solid #5a5440; box-shadow: 0 10px 40px rgba(0,0,0,.7); isolation: isolate;
+      font: 400 14px/1.4 "Courier Prime", "Courier New", monospace; color: #ded2aa;
+    }
+    #bancada-painel[hidden], #bp-fundo[hidden] { display: none; }
+    #bp-fundo { position: absolute; inset: 0; z-index: 9; background: rgba(8, 8, 6, .6); }
+    .bp-cab { display: grid; grid-template-columns: 230px 1fr 40px; gap: 14px; padding: 12px 14px; border-bottom: 1px solid #3a362c; }
+    .bp-arte { width: 230px; height: 170px; background: radial-gradient(ellipse at 50% 70%, #5e4c34 0%, #3a2f20 60%, #231d14 100%); border: 1px solid #4a4536; }
+    .bp-tit h2 { margin: 0; font-size: 22px; color: #f4e7b5; }
+    .bp-nv { color: #d9b56a; font-weight: 700; margin: 2px 0 6px; }
+    .bp-tit p { margin: 0 0 8px; color: #b5ab8c; font-size: 13px; max-height: 76px; overflow: auto; }
+    .bp-pips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: #9e9478; }
+    .bp-pips span { margin-right: 4px; }
+    .bp-pips .pip { width: 28px; height: 26px; cursor: pointer; font: 700 12px "Courier Prime", monospace; background: #1d1c18; color: #8a8270; border: 1px solid #4a4536; }
+    .bp-pips .pip.feito { color: #d9b56a; border-color: #6a5a30; }
+    .bp-pips .pip.sel { background: #5a4a24; color: #f4e7b5; border-color: #a08a4a; }
+    .bp-fechar { height: 40px; cursor: pointer; background: #2c2a23; color: #eee3bd; border: 1px solid #4a4536; font: 700 18px "Courier Prime", monospace; }
+    .bp-fechar:hover { background: #3a362c; }
+    .bp-corpo { display: grid; grid-template-columns: minmax(220px, 38%) 1fr; min-height: 0; }
+    .bp-lista { overflow-y: auto; border-right: 1px solid #3a362c; padding: 8px 0; }
+    .bp-grupo { padding: 10px 14px 4px; color: #d9b56a; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+    .bp-grupo.trav { color: #6e6858; }
+    .bp-item {
+      display: block; width: 100%; text-align: left; padding: 6px 14px 6px 22px; cursor: pointer;
+      background: none; border: none; color: #ded2aa; font: 400 14px "Courier Prime", "Courier New", monospace;
+    }
+    .bp-item:hover { background: #2c2a23; }
+    .bp-item.trav { color: #6e6858; }
+    .bp-item.sel { background: #3a3324; color: #f4e7b5; box-shadow: inset 3px 0 0 #a08a4a; }
+    .bp-item.melhorar { margin: 0 10px 6px; width: calc(100% - 20px); padding: 9px 12px; font-weight: 700; color: #f4e7b5; background: #3a311c; border: 1px solid #a08a4a; text-align: center; }
+    .bp-item.melhorar.sel { background: #5a4a24; box-shadow: none; }
+    .bp-max { margin: 0 10px 6px; padding: 9px 12px; text-align: center; color: #9e9478; border: 1px solid #3a362c; }
+    .bp-det { overflow-y: auto; padding: 14px 18px; }
+    .bp-det h3 { margin: 0; font-size: 19px; color: #f4e7b5; }
+    .bp-det h4 { margin: 14px 0 6px; color: #d9b56a; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; }
+    .bp-sub { color: #9e9478; font-size: 13px; }
+    .bp-det p { margin: 8px 0; }
+    .bp-linhas { margin-top: 10px; display: grid; gap: 4px; }
+    .bp-linhas div { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dotted #3a362c; }
+    .bp-linhas span { color: #9e9478; }
+    .bp-mat { list-style: none; margin: 0; padding: 0; }
+    .bp-mat li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-bottom: 1px dotted #3a362c; }
+    .bp-mat .q { font-weight: 700; color: #b6c49a; white-space: nowrap; }
+    .bp-mat .q.falta { color: #e07a5f; }
+    .bp-obs { color: #b5ab8c; font-size: 13px; border-left: 2px solid #6a5a30; padding-left: 8px; }
+    .bp-vazio { color: #8a8270; }
+    .bp-acao {
+      margin-top: 16px; width: 100%; padding: 10px; font: 700 15px "Courier Prime", monospace; cursor: pointer;
+      background: #5a4a24; color: #f4e7b5; border: 1px solid #a08a4a;
+    }
+    .bp-acao:disabled { background: #2c2a23; color: #6e6858; border-color: #3a362c; cursor: not-allowed; }
+    .bp-falta { margin-top: 6px; color: #e07a5f; font-size: 13px; text-align: center; }
+    @media (max-width: 720px) {
+      .bp-cab { grid-template-columns: 1fr 40px; }
+      .bp-arte { display: none; }
+      .bp-corpo { grid-template-columns: 1fr; grid-template-rows: 40% 60%; }
+      .bp-lista { border-right: none; border-bottom: 1px solid #3a362c; }
+      #rodape button { font-size: 10px; }
+    }
   </style>
 </head>
 <body>
@@ -131,6 +243,14 @@
     <div class="barra" data-b="cansaco"><span class="nome">Cansaço</span><span class="trilho"><span class="cheio"></span></span><span class="valor"></span></div>
   </div>
   <div id="painel" hidden></div>
+  <div id="acampamento" hidden></div>
+  <nav id="rodape">
+    <button data-menu="personagem"><svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21c0-4.5 3.6-7.5 8-7.5s8 3 8 7.5"/></svg>Personagem</button>
+    <button data-menu="diario"><svg viewBox="0 0 24 24"><path d="M5 3.5h12a2 2 0 0 1 2 2V21H7a2 2 0 0 1-2-2z"/><path d="M5 18.5a2 2 0 0 1 2-2h12M9 7.5h6M9 11h6"/></svg>Diário</button>
+    <button data-menu="inventario"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1z"/><path d="M9.5 5.5V3.5h5v2M6 13h12M10 13v3h4v-3"/></svg>Inventário</button>
+    <button data-menu="procurar"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5.5 5.5"/></svg>Procurar</button>
+    <button data-menu="acampamento"><svg viewBox="0 0 24 24"><path d="M12 3.5L2.5 20.5h19z"/><path d="M12 9.5l-4 11M12 9.5l4 11M1.5 20.5h21"/></svg>Acampamento</button>
+  </nav>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
   <script src="dados/tipos.js"></script>
@@ -142,6 +262,9 @@
   <script src="tempo.js"></script>
   <script src="status.js"></script>
   <script src="viagem.js"></script>
+  <script src="dados/bancadas.js"></script>
+  <script src="acampamento/arte.js"></script>
+  <script src="acampamento.js"></script>
   <script>
   {
     // Projeção da imagem (jogo/mapa/projecao.json, gerada por gerar_mapa_ilustrado.py).
@@ -290,6 +413,11 @@
     const partida = LOCAIS.find((l) => l.id === 'posto-dytiatky');
     Viagem.iniciar({ mapa, ponto, geo, partida });
     mapa.setView(ponto(partida.lat, partida.lon), -1, { animate: false });
+
+    // ---------------------------------------------------------------- rodapé
+    // Só o Acampamento funciona por enquanto; os outros menus ainda não têm função.
+    Acampamento.iniciar();
+    document.querySelector('#rodape [data-menu="acampamento"]').addEventListener('click', () => Acampamento.alternar());
   }
   </script>
 </body>

@@ -7,6 +7,7 @@
 //   Viagem.iniciar({ mapa, ponto, geo, partida: { lat, lon, nome } })
 //     ponto(lat, lon) -> L.LatLng do mapa;  geo(latLng) -> { lat, lon }
 //   Viagem.planejar(lat, lon, nome)   (usado também pelo clique nos locais)
+//   Viagem.pausar(true|false)         -> para a caminhada (ex.: acampamento aberto) e retoma
 (function () {
   'use strict';
 
@@ -15,6 +16,7 @@
   let viagem = null;         // { rota, nome, h }  -> caminhada em andamento
   let previa = null;         // { rota, nome }     -> rota mostrada esperando confirmação
   let pronto = false;
+  let pausado = false;
   let marcador, linhaPrevia, linhaViagem, marcaDestino, ultimo = 0, avisoAte = 0;
   const painel = () => document.getElementById('painel');
   const relogio = () => document.getElementById('relogio');
@@ -111,7 +113,7 @@
   function passo(agora) {
     const dt = ultimo ? Math.min(0.25, (agora - ultimo) / 1000) : 0;
     ultimo = agora;
-    if (viagem && !previa && dt > 0) {
+    if (viagem && !previa && !pausado && dt > 0) {
       const r = viagem.rota;
       const dh = Math.min(dt / Tempo.SEGUNDOS_POR_HORA, r.horas - viagem.h, Status.horasAteParar('andar'));
       viagem.h += dh;
@@ -167,6 +169,7 @@
 
   globalThis.Viagem = {
     iniciar, planejar,
+    pausar(v) { pausado = !!v; },
     get posicao() { return pos && { ...pos }; },
     get andando() { return !!viagem; }
   };
