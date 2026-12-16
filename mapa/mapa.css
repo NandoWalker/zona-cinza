@@ -104,14 +104,14 @@ canvas.grade {
   background: none;
   border: none;
   white-space: nowrap;
-  color: #fff;
-  font-weight: 600;
-  text-shadow: 0 0 3px #000, 0 0 6px #000;
+  color: #1d1d1d;
+  font-weight: 700;
+  text-shadow: 0 0 2px #fff, 0 0 3px #fff, 0 0 5px #fff;
   pointer-events: none;
 }
-.rotulo .tl { display: block; font-weight: 400; font-size: 11px; color: #d8d4c4; }
+.rotulo .tl { display: block; font-weight: 500; font-size: 11px; color: #4a4a4a; }
 .rotulo.cidade { font-size: 15px; }
-.rotulo.bairro { font-size: 11px; color: #e9e3cf; }
+.rotulo.bairro { font-size: 11px; color: #333; }
 
 /* Leitura de coordenadas */
 .leitura {
@@ -163,7 +163,8 @@ canvas.grade {
 .leaflet-control-attribution {
   background: rgba(20, 23, 20, .8) !important;
   color: var(--suave) !important;
-  max-width: 60vw;
+  font-size: 10px;
+  max-width: max(260px, calc(100vw - 340px - 520px));
 }
 .leaflet-control-attribution a { color: #c9c4b0 !important; }
 .leaflet-control-scale-line {

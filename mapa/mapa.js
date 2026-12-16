@@ -58,6 +58,13 @@
   // Tradução das categorias dos dados (classes do Overture) para português.
   // ------------------------------------------------------------------
   const TRAD = {
+    cobertura: {},
+    natural: {
+      wood: 'Bosque / mata', forest: 'Floresta', wetland: 'Área alagada / pântano', grassland: 'Campo',
+      scrub: 'Mato / arbustos', tree_row: 'Fileira de árvores', tree: 'Árvore', heath: 'Charneca',
+      islet: 'Ilhota', land: 'Terra', sand: 'Areia', island: 'Ilha', beach: 'Praia', peak: 'Elevação (pico)',
+      cave_entrance: 'Entrada de caverna'
+    },
     localidades: { town: 'Cidade', village: 'Vila', hamlet: 'Povoado' },
     divisoes: { land: 'terrestre', maritime: 'marítima' },
     uso_solo: {
@@ -147,6 +154,15 @@
     }
   };
   const TRAD_SUB = {
+    cobertura: {
+      forest: 'Floresta', shrub: 'Arbustos', grass: 'Campo / gramíneas', crop: 'Lavoura',
+      wetland: 'Área alagada / pântano', barren: 'Solo exposto', urban: 'Área construída',
+      moss: 'Musgo / líquen', snow: 'Neve / gelo', mangrove: 'Mangue'
+    },
+    natural: {
+      forest: 'Floresta', wetland: 'Área alagada', grass: 'Campo', shrub: 'Arbustos', tree: 'Árvores',
+      land: 'Terra', sand: 'Areia', physical: 'Feição física', rock: 'Rocha'
+    },
     localidades: { locality: 'Localidade', neighborhood: 'Bairro', macrohood: 'Setor da cidade', microhood: 'Microbairro' },
     divisoes: {
       country: 'País', region: 'Região (oblast)', county: 'Distrito (raion)', locality: 'Localidade',
@@ -175,15 +191,17 @@
 
   // Camadas na ordem de desenho (de baixo para cima).
   const CAMADAS = [
-    { chave: 'divisoes', nome: 'Divisões administrativas', cor: '#b08cd8', visivel: false },
-    { chave: 'uso_solo', nome: 'Uso do solo', cor: '#b0875a', visivel: true },
-    { chave: 'agua', nome: 'Água', cor: '#3d8fd1', visivel: true },
-    { chave: 'construcoes', nome: 'Construções', cor: '#c8bfae', visivel: true },
-    { chave: 'estradas', nome: 'Estradas e caminhos', cor: '#f0c674', visivel: true },
-    { chave: 'ferrovias', nome: 'Ferrovias', cor: '#e8e8e8', visivel: true },
-    { chave: 'infraestrutura', nome: 'Infraestrutura', cor: '#ff9f43', visivel: true },
+    { chave: 'cobertura', nome: 'Cobertura do solo (satélite)', cor: '#9cc38a', visivel: true },
+    { chave: 'natural', nome: 'Vegetação e feições naturais', cor: '#7fae6c', visivel: true },
+    { chave: 'divisoes', nome: 'Divisões administrativas', cor: '#7a4fa3', visivel: false },
+    { chave: 'uso_solo', nome: 'Uso do solo', cor: '#c9a27a', visivel: true },
+    { chave: 'agua', nome: 'Água', cor: '#8dbde3', visivel: true },
+    { chave: 'construcoes', nome: 'Construções', cor: '#c4b4a0', visivel: true },
+    { chave: 'estradas', nome: 'Estradas e caminhos', cor: '#f6c75a', visivel: true },
+    { chave: 'ferrovias', nome: 'Ferrovias', cor: '#555555', visivel: true },
+    { chave: 'infraestrutura', nome: 'Infraestrutura', cor: '#c0642a', visivel: true },
     { chave: 'localidades', nome: 'Localidades e bairros', cor: '#ffffff', visivel: true },
-    { chave: 'estabelecimentos', nome: 'Estabelecimentos (Overture Places)', cor: '#4ecdc4', visivel: true }
+    { chave: 'estabelecimentos', nome: 'Estabelecimentos (Overture Places)', cor: '#14928a', visivel: true }
   ];
   const NOME_CAMADA = Object.fromEntries(CAMADAS.map((c) => [c.chave, c.nome]));
 
@@ -203,79 +221,131 @@
   // ------------------------------------------------------------------
   // Estilos
   // ------------------------------------------------------------------
-  const COR_USO = {
-    cemetery: '#9b8fb5', developed: '#b0875a', education: '#d8b23a', medical: '#e06666',
-    military: '#d0453a', landfill: '#9fbf3a', protected: '#3f9e5a', agriculture: '#7d9a45',
-    horticulture: '#7d9a45', recreation: '#4fae7a', park: '#4fae7a', residential: '#a08f7c',
-    pedestrian: '#8a8a8a', managed: '#6f8f5f', resource_extraction: '#a67c52',
-    construction: '#c49a6c', transportation: '#9a9a9a', religious: '#c39bd3',
-    entertainment: '#e67e22', aquaculture: '#3d8fd1', campground: '#4fae7a'
+  const FUNDO_ZONA = '#efeadf';
+  const COR_COBERTURA = {
+    forest: '#9cc38a', shrub: '#c3d69e', grass: '#d6e5b4', crop: '#f1e4b6', wetland: '#b3d3c4',
+    barren: '#e4dccb', urban: '#d8cfc6', moss: '#cfdac0', snow: '#ffffff', mangrove: '#8fb89a'
   };
+  const COR_NATURAL = {
+    wood: '#86b674', forest: '#86b674', wetland: '#9fc8b7', grassland: '#cde0a8', scrub: '#b4cd8f',
+    heath: '#c4cf9a', tree_row: '#6a9e58', tree: '#5f9450', sand: '#efdfae', beach: '#efdfae',
+    islet: FUNDO_ZONA, island: FUNDO_ZONA, land: FUNDO_ZONA, peak: '#8a6a4a', cave_entrance: '#6b5a4a'
+  };
+  const COR_USO = {
+    cemetery: '#a99bc4', developed: '#c9a27a', education: '#e0c060', medical: '#e48a8a',
+    military: '#d0645a', landfill: '#b7c46a', protected: '#5fa86f', agriculture: '#d8c98a',
+    horticulture: '#b9cf8a', recreation: '#8fcf9a', park: '#8fcf9a', residential: '#d4c3b4',
+    pedestrian: '#cfc8bd', managed: '#b8d49c', resource_extraction: '#c9a47e',
+    construction: '#d6b896', transportation: '#c8c0b4', religious: '#c9a8d8',
+    entertainment: '#efae6a', aquaculture: '#8dbde3', campground: '#8fcf9a'
+  };
+  // [cor, largura, tracejado, contorno?]
   const ESTRADA = {
-    primary: ['#f0c674', 3.2], secondary: ['#e6b35c', 2.6], tertiary: ['#d9c08c', 2.2],
-    unclassified: ['#bdb7a8', 1.6], residential: ['#bdb7a8', 1.4], living_street: ['#bdb7a8', 1.2],
-    service: ['#9e998c', 1.1], track: ['#a08a62', 1.1, '4 3'], path: ['#8d8d8d', 0.9, '2 3'],
-    footway: ['#8d8d8d', 0.8, '2 3'], pedestrian: ['#8d8d8d', 1], steps: ['#8d8d8d', 1, '1 2'],
-    bridleway: ['#8d8d8d', 0.8, '2 3'], unknown: ['#9e998c', 1]
+    primary: ['#f6c75a', 4.2, null, true], secondary: ['#f8dc8a', 3.6, null, true],
+    tertiary: ['#ffffff', 3.2, null, true], unclassified: ['#ffffff', 2.6, null, true],
+    residential: ['#ffffff', 2.4, null, true], living_street: ['#ffffff', 2.2, null, true],
+    service: ['#ffffff', 1.8, null, true], unknown: ['#ffffff', 1.8, null, true],
+    pedestrian: ['#f2efe9', 1.8, null, true],
+    track: ['#9b7a4c', 1.3, '5 3'], path: ['#8a6c4c', 1, '2 3'], footway: ['#8a6c4c', 1, '2 3'],
+    steps: ['#8a6c4c', 1.2, '1 2'], bridleway: ['#7a8a4c', 1, '2 3']
   };
   const COR_INFRA = {
-    power: '#ffb347', barrier: '#a8a8a8', utility: '#e07b39', bridge: '#e8e8e8', transit: '#4ecdc4',
-    transportation: '#cfcfcf', communication: '#ff6b9d', pedestrian: '#bdbdbd', airport: '#7fb3ff',
-    tower: '#ff6b9d', water: '#5aa9e6', pier: '#cfcfcf', waste_management: '#9fbf3a', manhole: '#9e9e9e'
+    power: '#b5651d', barrier: '#7d7d7d', utility: '#c0642a', bridge: '#6b6b6b', transit: '#14928a',
+    transportation: '#6b6b6b', communication: '#c2185b', pedestrian: '#7d7d7d', airport: '#3f6fb5',
+    tower: '#c2185b', water: '#3d7fb8', pier: '#6b6b6b', waste_management: '#7d8f2a', manhole: '#7d7d7d'
   };
 
   function estilo(cam, f) {
     const p = f.properties;
     const linha = /LineString/.test(f.geometry.type);
     switch (cam) {
+      case 'cobertura': {
+        const cor = COR_COBERTURA[p.sub] || '#d9d9d9';
+        return { stroke: false, fillColor: cor, fillOpacity: 1 };
+      }
+      case 'natural': {
+        const cor = COR_NATURAL[p.cls] || '#9cc38a';
+        if (linha) return { color: cor, weight: 2.5, opacity: 0.9 };
+        return { color: cor, weight: 0.6, opacity: 0.9, fillColor: cor, fillOpacity: 0.85 };
+      }
       case 'divisoes':
-        return { color: '#b08cd8', weight: 1.4, dashArray: '6 4', opacity: 0.9, fill: false };
+        return { color: '#7a4fa3', weight: 1.4, dashArray: '6 4', opacity: 0.9, fill: false };
       case 'uso_solo': {
-        const cor = COR_USO[p.sub] || '#7a7a7a';
-        if (linha) return { color: cor, weight: 1.6, dashArray: '8 5', opacity: 0.9 };
-        return { color: cor, weight: 0.8, opacity: 0.8, fillColor: cor, fillOpacity: 0.28 };
+        const cor = COR_USO[p.sub] || '#bdbdbd';
+        if (linha) return { color: cor, weight: 1.8, dashArray: '8 5', opacity: 1 };
+        return { color: cor, weight: 0.8, opacity: 1, fillColor: cor, fillOpacity: 0.55 };
       }
       case 'agua':
         if (linha) {
-          const w = p.sub === 'river' ? 2.2 : p.sub === 'stream' ? 1.2 : 0.8;
-          return { color: '#3d8fd1', weight: w, opacity: 0.9 };
+          const w = p.sub === 'river' ? 2.4 : p.sub === 'stream' ? 1.4 : 1;
+          return { color: '#6fa6d1', weight: w, opacity: 1 };
         }
-        return { color: '#3d8fd1', weight: 0.6, opacity: 0.8, fillColor: '#2a6f9f', fillOpacity: 0.65 };
+        return { color: '#6fa6d1', weight: 0.6, opacity: 1, fillColor: '#9ec7e6', fillOpacity: 1 };
       case 'construcoes':
-        return { color: '#e5dccb', weight: 0.5, opacity: 0.9, fillColor: '#c8bfae', fillOpacity: 0.55 };
+        return { color: '#8f7d66', weight: 0.6, opacity: 1, fillColor: '#b8a690', fillOpacity: 1 };
       case 'estradas': {
         const e = ESTRADA[p.cls] || ESTRADA.unknown;
-        return { color: e[0], weight: e[1], dashArray: e[2] || null, opacity: 0.95 };
+        const k = fatorVia(p.cls);
+        return { color: e[0], weight: e[1] * k, dashArray: e[2] || null, opacity: 1, lineCap: 'round' };
       }
       case 'ferrovias':
-        return { color: '#e8e8e8', weight: 2.2, dashArray: '7 4', opacity: 0.95 };
+        return { color: '#ffffff', weight: 1.6 * fatorVia(), dashArray: '8 8', opacity: 1, lineCap: 'butt' };
       case 'infraestrutura': {
-        const cor = COR_INFRA[p.sub] || '#ff9f43';
+        const cor = COR_INFRA[p.sub] || '#c0642a';
         if (linha) {
-          return { color: cor, weight: p.sub === 'power' ? 1 : 0.9, opacity: 0.75,
+          const z = mapa.getZoom();
+          return { color: cor, weight: z <= 12 ? 0.6 : p.sub === 'power' ? 1 : 0.9, opacity: z <= 12 ? 0.45 : 0.8,
             dashArray: p.cls === 'cutline' ? '3 4' : null };
         }
-        return { color: cor, weight: 0.8, opacity: 0.9, fillColor: cor, fillOpacity: 0.35 };
+        return { color: cor, weight: 0.8, opacity: 1, fillColor: cor, fillOpacity: 0.35 };
       }
       default:
-        return { color: '#ffffff', weight: 1 };
+        return { color: '#333', weight: 1 };
     }
+  }
+
+  // Contorno escuro desenhado por baixo das vias (efeito de "borda" de mapa).
+  function estiloContorno(cam, f) {
+    const p = f.properties;
+    if (cam === 'estradas') {
+      const e = ESTRADA[p.cls] || ESTRADA.unknown;
+      if (!e[3]) return null;
+      const k = fatorVia(p.cls);
+      return { color: '#8c7f6e', weight: (e[1] + 1.8) * k, opacity: 1, lineCap: 'round' };
+    }
+    if (cam === 'ferrovias') return { color: '#555555', weight: 3.6 * fatorVia(), opacity: 1, lineCap: 'butt' };
+    return null;
+  }
+
+  // Largura das vias conforme o zoom: finas na visão geral, cheias de perto.
+  const VIAS_MENORES = new Set(['service', 'living_street', 'pedestrian', 'track', 'path', 'footway', 'steps', 'bridleway']);
+  function fatorVia(cls) {
+    const z = mapa.getZoom(); // só é chamado depois de o mapa existir
+    const k = z <= 10 ? 0.4 : z <= 11 ? 0.5 : z <= 12 ? 0.65 : z <= 13 ? 0.8 : z <= 14 ? 1 : 1.25;
+    return VIAS_MENORES.has(cls) && z <= 12 ? k * 0.7 : k;
   }
 
   function estiloPonto(cam, f) {
     const p = f.properties;
     switch (cam) {
       case 'localidades':
-        return { radius: p.sub === 'locality' ? 6 : 4, color: '#000', weight: 1, fillColor: '#ffffff', fillOpacity: 1 };
+        return { radius: p.sub === 'locality' ? 6 : 4, color: '#222', weight: 1.5, fillColor: '#ffffff', fillOpacity: 1 };
       case 'estabelecimentos':
-        return { radius: 5, color: '#0d3b38', weight: 1, fillColor: '#4ecdc4', fillOpacity: 0.95 };
+        return { radius: 5, color: '#ffffff', weight: 1.2, fillColor: '#14928a', fillOpacity: 1 };
+      case 'natural': {
+        const cor = COR_NATURAL[p.cls] || '#5f9450';
+        return { radius: p.cls === 'tree' ? 2.5 : 4, color: '#3e5f33', weight: 0.6, fillColor: cor, fillOpacity: 1 };
+      }
       case 'infraestrutura': {
-        const cor = COR_INFRA[p.sub] || '#ff9f43';
-        return { radius: p.cls === 'power_tower' || p.cls === 'power_pole' ? 1.8 : 3, color: cor,
-          weight: 0.6, fillColor: cor, fillOpacity: 0.95 };
+        const cor = COR_INFRA[p.sub] || '#c0642a';
+        const z = mapa.getZoom();
+        const poste = p.cls === 'power_tower' || p.cls === 'power_pole' || p.cls === 'street_lamp';
+        const r = poste ? (z <= 12 ? 0.6 : z <= 14 ? 1.3 : 2) : (z <= 12 ? 2 : 3);
+        return { radius: r, color: cor, weight: poste && z <= 12 ? 0 : 0.6, fillColor: cor,
+          fillOpacity: poste && z <= 12 ? 0.5 : 1 };
       }
       default:
-        return { radius: 3, color: '#fff', weight: 0.6, fillColor: '#fff', fillOpacity: 0.9 };
+        return { radius: 3, color: '#333', weight: 0.6, fillColor: '#fff', fillOpacity: 1 };
     }
   }
 
@@ -295,10 +365,16 @@
   L.control.zoom({ position: 'topright' }).addTo(mapa);
   L.control.scale({ position: 'bottomright', imperial: false, maxWidth: 160 }).addTo(mapa);
 
+  // Fundo da Zona (cor de papel) e limite tracejado por cima de tudo.
+  const zonaFundo = L.geoJSON(D.zona, {
+    renderer,
+    interactive: false,
+    style: { stroke: false, fillColor: FUNDO_ZONA, fillOpacity: 1 }
+  });
   const zonaLayer = L.geoJSON(D.zona, {
     renderer,
     interactive: false,
-    style: { color: '#e0b040', weight: 2.6, dashArray: '10 6', fill: false, opacity: 1 }
+    style: { color: '#b03a2e', weight: 2.8, dashArray: '12 6', fill: false, opacity: 1 }
   });
   const limites = zonaLayer.getBounds();
   mapa.fitBounds(limites, { padding: [20, 20] });
@@ -311,7 +387,8 @@
     meta: 'Meta',
     Overture: 'Overture Maps Foundation',
     'Esri Community Maps': 'Esri Community Maps',
-    TomTom: 'TomTom'
+    TomTom: 'TomTom',
+    'ESA WorldCover': '© ESA WorldCover project'
   };
   const licencasPorFonte = {};
   D.meta.fontes.forEach((x) => {
@@ -359,8 +436,17 @@
     });
   }
 
+  const contornos = {};
   CAMADAS.forEach((c) => {
     const feats = prepararFeicoes(c.chave, D.camadas[c.chave] || []);
+    const comContorno = feats.filter((f) => estiloContorno(c.chave, f));
+    if (comContorno.length) {
+      contornos[c.chave] = L.geoJSON(comContorno, {
+        renderer,
+        interactive: false,
+        style: (f) => estiloContorno(c.chave, f)
+      });
+    }
     grupos[c.chave] = L.geoJSON(feats, {
       renderer,
       style: (f) => estilo(c.chave, f),
@@ -394,9 +480,18 @@
 
   function aplicarCamadas() {
     // Um só renderizador em canvas: a ordem de desenho é a ordem de inclusão.
-    CAMADAS.forEach((c) => mapa.removeLayer(grupos[c.chave]));
+    CAMADAS.forEach((c) => {
+      mapa.removeLayer(grupos[c.chave]);
+      if (contornos[c.chave]) mapa.removeLayer(contornos[c.chave]);
+    });
     mapa.removeLayer(zonaLayer);
-    CAMADAS.forEach((c) => { if (c.visivel) grupos[c.chave].addTo(mapa); });
+    mapa.removeLayer(zonaFundo);
+    zonaFundo.addTo(mapa);
+    CAMADAS.forEach((c) => {
+      if (!c.visivel) return;
+      if (contornos[c.chave]) contornos[c.chave].addTo(mapa);
+      grupos[c.chave].addTo(mapa);
+    });
     zonaLayer.addTo(mapa);
   }
   aplicarCamadas();
@@ -434,6 +529,12 @@
     rotulosBairro.forEach((m) => { const el = m.getElement(); if (el) el.style.display = z >= 14 ? '' : 'none'; });
   }
   mapa.on('zoomend', atualizarRotulos);
+  mapa.on('zoomend', () => {
+    ['estradas', 'ferrovias', 'infraestrutura'].forEach((k) => {
+      grupos[k].setStyle((f) => (f.geometry.type === 'Point' ? estiloPonto(k, f) : estilo(k, f)));
+      if (contornos[k]) contornos[k].setStyle((f) => estiloContorno(k, f));
+    });
+  });
 
   // ------------------------------------------------------------------
   // Grade de latitude/longitude
@@ -477,7 +578,7 @@
 
     // Linhas secundárias
     if (menor / grauPorPx >= 14) {
-      ctx.strokeStyle = 'rgba(230, 225, 205, 0.10)';
+      ctx.strokeStyle = 'rgba(60, 55, 45, 0.13)';
       ctx.lineWidth = 1;
       ctx.beginPath();
       for (let i = Math.floor(b.getWest() / menor); i * menor <= b.getEast(); i++) {
@@ -490,7 +591,7 @@
     }
 
     // Linhas principais
-    ctx.strokeStyle = 'rgba(240, 235, 215, 0.38)';
+    ctx.strokeStyle = 'rgba(45, 40, 30, 0.42)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     const lons = [], lats = [];
@@ -659,7 +760,7 @@
   });
   const labZona = document.createElement('div');
   labZona.className = 'camada';
-  labZona.innerHTML = '<span class="cor" style="background:none;border:2px dashed #e0b040"></span><span>Limite da Zona de Exclusão</span>';
+  labZona.innerHTML = '<span class="cor" style="background:none;border:2px dashed #b03a2e"></span><span>Limite da Zona de Exclusão</span>';
   divCamadas.prepend(labZona);
   document.getElementById('grade-ativa').addEventListener('change', desenharGrade);
   document.getElementById('rotulos-ativos').addEventListener('change', atualizarRotulos);
@@ -732,6 +833,7 @@
   info += `<p>Fonte: Overture Maps Foundation, release ${esc(m.release)}. Dados gerados em ${esc(m.gerado_em)}.</p>`;
   info += '<table>' + m.fontes.map((x) => `<tr><td>${esc(NOME_FONTE[x.dataset] || x.dataset)} <span>(${esc(x.licenca)})</span></td><td>${x.feicoes.toLocaleString('pt-BR')}</td></tr>`).join('') + '</table>';
   info += '<p>Só entram feições dentro do limite oficial da Zona; linhas e áreas foram recortadas nesse limite.</p>';
+  info += '<p>A cobertura do solo (floresta, arbustos, lavoura, áreas alagadas etc.) vem do ESA WorldCover, classificação de imagens de satélite recentes; não representa a vegetação de 1986.</p>';
   info += '<p>As vilas abandonadas não aparecem como localidades nesta fonte; aparecem apenas pelos cemitérios com o nome da vila.</p>';
   info += '<p>A camada "Estabelecimentos" vem do Overture Places sem filtro e inclui itens irrelevantes.</p>';
   info += '<p>Transliterações seguem o padrão oficial ucraniano de 2010; para nomes em russo ou bielorrusso são aproximadas.</p>';

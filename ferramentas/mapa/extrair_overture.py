@@ -25,6 +25,8 @@ TIPOS = [
     "base/water",
     "base/land_use",
     "base/infrastructure",
+    "base/land_cover",
+    "base/land",
     "buildings/building",
 ]
 

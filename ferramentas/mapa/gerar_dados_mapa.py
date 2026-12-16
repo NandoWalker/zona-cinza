@@ -163,6 +163,29 @@ def main():
     def add(chave, f):
         camadas.setdefault(chave, []).append(f)
 
+    # Cobertura do solo (ESA WorldCover). Usa só a versão detalhada
+    # (min_zoom >= 8); a versão generalizada para zoom baixo é descartada.
+    for r in ler(a.entrada, "base_land_cover"):
+        if ((r.get("cartography") or {}).get("min_zoom") or 0) < 8:
+            continue
+        g = recorta(Z, wkb.loads(r["geometry"]), simplificar=2e-5)
+        if g is None:
+            continue
+        p = props_base(r, cont_fontes, com_tags=False)
+        p["pt"] = ponto_ref(g)
+        add("cobertura", feature(g, p))
+
+    # Vegetação e feições naturais (OpenStreetMap)
+    for r in ler(a.entrada, "base_land"):
+        g = recorta(Z, wkb.loads(r["geometry"]), simplificar=5e-6)
+        if g is None:
+            continue
+        p = props_base(r, cont_fontes)
+        if r.get("elevation"):
+            p["altitude_m"] = r["elevation"]
+        p["pt"] = ponto_ref(g)
+        add("natural", feature(g, p))
+
     # Localidades e bairros (pontos)
     for r in ler(a.entrada, "divisions_division"):
         g = recorta(Z, wkb.loads(r["geometry"]))
