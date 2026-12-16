@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sinal de Vostok — Mapa da Zona</title>
+  <meta name="claude:search" content="Mapa ilustrado e escuro da região de Chornobyl para um jogo de sobrevivência, com a Zona de Exclusão no centro. Arrastar e dar zoom revela cidades, aldeias abandonadas, fazendas, riachos, bases militares e outros locais; cada local mostra o que pode ser encontrado nele.">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&display=swap">
+  <style>
+    html, body { margin: 0; height: 100%; background: #0d0d0b; overflow: hidden; }
+    #mapa { position: absolute; inset: 0; background: #0d0d0b; }
+    #carregando {
+      position: absolute; inset: 0; display: grid; place-items: center; z-index: 900;
+      color: #d6c89c; font: 700 16px "Courier Prime", "Courier New", monospace; pointer-events: none;
+    }
+    #vinheta {
+      position: absolute; inset: 0; z-index: 500; pointer-events: none;
+      background: radial-gradient(ellipse at center, rgba(0,0,0,0) 60%, rgba(0,0,0,.5) 100%);
+    }
+
+    /* Ícones dos locais: tamanho muda com o zoom (classe no container) */
+    #mapa { --anel: 30px; --glifo: 19px; --fonte: 13px; }
+    #mapa.z-longe { --anel: 21px; --glifo: 13px; --fonte: 11px; }
+    #mapa.z-medio { --anel: 25px; --glifo: 16px; --fonte: 12px; }
+    .poi { background: none; border: none; }
+    .poi .anel {
+      position: absolute; width: var(--anel); height: var(--anel);
+      left: calc(var(--anel) / -2); top: calc(var(--anel) / -2);
+      border-radius: 50%; background: rgba(26, 25, 22, .92); border: 2px solid currentColor;
+      box-shadow: 0 0 0 2px rgba(0,0,0,.35); box-sizing: border-box;
+      display: grid; place-items: center; cursor: pointer; color: #d6c89c;
+    }
+    .poi .anel:hover { background: #3a362c; }
+    .poi .anel svg { width: var(--glifo); height: var(--glifo); fill: currentColor; overflow: visible; }
+    .poi .nome {
+      position: absolute; top: calc(var(--anel) / 2 + 1px); left: 0; transform: translateX(-50%);
+      white-space: nowrap; color: #ded2aa; font: 700 var(--fonte)/1.2 "Courier Prime", "Courier New", monospace;
+      text-shadow: -1px -1px 0 #12110f, 1px -1px 0 #12110f, -1px 1px 0 #12110f, 1px 1px 0 #12110f,
+                   0 0 4px #000, 0 0 8px #000;
+      pointer-events: none;
+    }
+    .poi.sem-nome .nome { display: none; }
+    .poi.nome-cima .nome { top: auto; bottom: calc(var(--anel) / 2 + 1px); }
+    .poi.n1 .nome { color: #eee3bd; }
+    .g-natureza { color: #b6c49a !important; }
+    .g-agua { color: #9fbcc4 !important; }
+    .g-militar { color: #d9927a !important; }
+    .g-industrial { color: #c2bba9 !important; }
+    .g-radiacao { color: #e3c75e !important; }
+    .t-floresta_vermelha { color: #d2654d !important; }
+
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: #1d1c18; color: #ded2aa; border: 1px solid #4a4536; }
+    .leaflet-popup-content { font: 400 13px/1.35 "Courier Prime", "Courier New", monospace; margin: 11px 14px; min-width: 300px; }
+    .leaflet-popup-content h3 { font: 700 15px "Courier Prime", "Courier New", monospace; margin: 0 0 2px; color: #eee3bd; }
+    .leaflet-popup-content .tipo { color: #b5ab8c; }
+    .leaflet-popup-content .orig { color: #8a8270; font-size: 12px; }
+    .leaflet-popup-content .zona { color: #e07a5f; font-weight: 700; margin-top: 3px; }
+    .leaflet-popup-content .desc { margin: 6px 0; }
+    .leaflet-popup-content .loot-tit { margin-top: 6px; color: #b5ab8c; font-weight: 700; }
+    .leaflet-popup-content ul { margin: 2px 0 0; padding: 0; list-style: none; columns: 2; column-gap: 14px; }
+    .leaflet-popup-content li { break-inside: avoid; font-size: 12px; }
+    .leaflet-popup-content li span { color: #8a8270; }
+    .leaflet-popup-content .coord { margin-top: 6px; color: #6e6858; font-size: 11px; }
+    .leaflet-container a.leaflet-popup-close-button { color: #9e9478; }
+    .leaflet-bar a { background: #1d1c18; color: #ded2aa; border-bottom-color: #4a4536; }
+    .leaflet-bar a:hover { background: #2c2a23; }
+    .leaflet-bar a.leaflet-disabled { background: #151410; color: #4a4536; }
+    .leaflet-bar { border: 1px solid #4a4536 !important; }
+    .leaflet-control-attribution { background: rgba(13, 13, 11, .75) !important; color: #8a8270 !important; font-size: 10px; }
+    .leaflet-control-attribution a { color: #b5ab8c !important; }
+  </style>
+</head>
+<body>
+  <div id="mapa"></div>
+  <div id="vinheta"></div>
+  <div id="carregando">Carregando mapa…</div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="dados/itens.js"></script>
+  <script src="dados/tipos.js"></script>
+  <script src="dados/locais.js"></script>
+  <script src="loot.js"></script>
+  <script>
+  {
+    // Projeção da imagem (jogo/mapa/projecao.json, gerada por gerar_mapa_ilustrado.py).
+    const W = 8192, H = 4964, LON0 = 28.69, LAT1 = 51.85;
+    const PX_GRAU_X = 2677.124183006537, PX_GRAU_Y = 4278.940358624603, NIVEIS = 4;
+    const ponto = (lat, lon) => L.latLng(-(LAT1 - lat) * PX_GRAU_Y, (lon - LON0) * PX_GRAU_X);
+
+    // Zoom a partir do qual cada nível de local aparece (ícone) e mostra o nome.
+    const ICONE_DESDE = { 1: -99, 2: -1.75, 3: -1.0, 4: -0.25 };
+    const NOME_DESDE = { 1: -99, 2: -1.25, 3: -0.5, 4: 0.25 };
+
+    const limites = L.latLngBounds([[-H, 0], [0, W]]);
+    const mapa = L.map('mapa', {
+      crs: L.CRS.Simple, zoomControl: false, zoomSnap: 0.25, zoomDelta: 0.5,
+      minZoom: -6, maxZoom: 1.5, maxBoundsViscosity: 0.8
+    });
+    L.control.zoom({ position: 'topright' }).addTo(mapa);
+    mapa.attributionControl.setPrefix(false);
+    mapa.attributionControl.addAttribution(
+      'Mapa gerado a partir de dados do Overture Maps Foundation · © OpenStreetMap contributors (ODbL) · ' +
+      '© ESA WorldCover project (CC BY 4.0) · Microsoft ML Buildings (ODbL)'
+    );
+
+    const fundo = L.tileLayer('mapa/tiles/{z}/{x}/{y}.jpg', {
+      tileSize: 512, zoomOffset: NIVEIS, minZoom: -10, maxZoom: 10,
+      minNativeZoom: -NIVEIS, maxNativeZoom: 0, noWrap: true, bounds: limites, keepBuffer: 3
+    }).addTo(mapa);
+    fundo.once('load', () => document.getElementById('carregando')?.remove());
+
+    function zoomInteiro() {
+      mapa.options.minZoom = -6;
+      return mapa.getBoundsZoom(limites);
+    }
+    mapa.fitBounds(limites, { animate: false });
+    mapa.setMinZoom(zoomInteiro());
+    mapa.setMaxBounds(limites.pad(0.05));
+    window.addEventListener('resize', () => mapa.setMinZoom(zoomInteiro()));
+
+    // ---------------------------------------------------------------- locais
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const pct = (p) => Math.round(p * 100) + '%';
+
+    const LISTA = LOCAIS.map((l) => {
+      const t = TIPOS_LOCAIS[l.tipo];
+      return { l, t, nivel: l.nivel || t.nivel, pos: ponto(l.lat, l.lon), marcador: null };
+    });
+    // Ordem de prioridade dos nomes: nível menor primeiro, depois assentamentos.
+    const PESO_GRUPO = { assentamento: 0, radiacao: 0, militar: 1, industrial: 2, agua: 3, natureza: 3 };
+    LISTA.sort((a, b) => a.nivel - b.nivel || PESO_GRUPO[a.t.grupo] - PESO_GRUPO[b.t.grupo]);
+
+    function popup(item) {
+      const { l, t } = item;
+      const loot = Loot.possivel(l.tipo)
+        .map((x) => `<li>${esc(x.nome)} <span>${pct(x.chance)}</span></li>`).join('');
+      return `<h3>${esc(l.nome)}</h3>` +
+        `<div class="tipo">${esc(t.nome)}</div>` +
+        (l.original ? `<div class="orig">${esc(l.original)}</div>` : '') +
+        (l.zona ? '<div class="zona">Dentro da Zona de Exclusão</div>' : '') +
+        `<div class="desc">${esc(l.desc || t.descricao)}</div>` +
+        `<div class="loot-tit">Pode ter:</div><ul>${loot}</ul>` +
+        `<div class="coord">${l.lat.toFixed(5)}, ${l.lon.toFixed(5)}</div>`;
+    }
+
+    function criaMarcador(item) {
+      const { l, t } = item;
+      const m = L.marker(item.pos, {
+        icon: L.divIcon({
+          className: `poi n${item.nivel}`,
+          html: `<span class="anel g-${t.grupo} t-${l.tipo}"><svg viewBox="0 0 20 20">${t.icone}</svg></span>` +
+                `<span class="nome">${esc(l.nome)}</span>`,
+          iconSize: [0, 0]
+        }),
+        zIndexOffset: (5 - item.nivel) * 1000
+      });
+      m.bindPopup(() => popup(item), { offset: [0, -12], maxWidth: 380, autoPanPadding: [40, 40] });
+      return m;
+    }
+
+    const visiveis = new Set();
+
+    function classeZoom(z) {
+      const el = mapa.getContainer();
+      el.classList.toggle('z-longe', z < -1.6);
+      el.classList.toggle('z-medio', z >= -1.6 && z < -0.6);
+    }
+
+    // Esconde nomes que encostariam em outros (os mais importantes ficam).
+    function arrumaNomes(z) {
+      const fonte = z < -1.6 ? 11 : z < -0.6 ? 12 : 13;
+      const anel = z < -1.6 ? 21 : z < -0.6 ? 25 : 30;
+      const larguraLetra = fonte * 0.6, alturaNome = fonte * 1.25;
+      const caixas = [];
+      const bate = (c) => caixas.some((o) => c.x0 < o.x1 && c.x1 > o.x0 && c.y0 < o.y1 && c.y1 > o.y0);
+      const itens = LISTA.filter((it) => visiveis.has(it));
+      for (const it of itens) {
+        const p = mapa.latLngToContainerPoint(it.pos);
+        caixas.push({ x0: p.x - anel / 2, x1: p.x + anel / 2, y0: p.y - anel / 2, y1: p.y + anel / 2 });
+      }
+      for (const it of itens) {
+        const el = it.marcador.getElement();
+        if (!el) continue;
+        let lugar = null;  // 'baixo' ou 'cima' do ícone
+        if (z >= NOME_DESDE[it.nivel]) {
+          const p = mapa.latLngToContainerPoint(it.pos);
+          const w = it.l.nome.length * larguraLetra + 12;
+          const baixo = { x0: p.x - w / 2, x1: p.x + w / 2, y0: p.y + anel / 2, y1: p.y + anel / 2 + alturaNome };
+          const cima = { x0: baixo.x0, x1: baixo.x1, y0: p.y - anel / 2 - alturaNome, y1: p.y - anel / 2 };
+          if (!bate(baixo)) { lugar = 'baixo'; caixas.push(baixo); }
+          else if (!bate(cima)) { lugar = 'cima'; caixas.push(cima); }
+        }
+        el.classList.toggle('sem-nome', !lugar);
+        el.classList.toggle('nome-cima', lugar === 'cima');
+      }
+    }
+
+    function atualiza() {
+      const z = mapa.getZoom();
+      classeZoom(z);
+      const area = mapa.getBounds().pad(0.25);
+      for (const it of LISTA) {
+        const deve = z >= ICONE_DESDE[it.nivel] && area.contains(it.pos);
+        if (deve && !visiveis.has(it)) {
+          if (!it.marcador) it.marcador = criaMarcador(it);
+          it.marcador.addTo(mapa); visiveis.add(it);
+        } else if (!deve && visiveis.has(it)) {
+          if (!it.marcador.isPopupOpen()) { it.marcador.remove(); visiveis.delete(it); }
+        }
+      }
+      arrumaNomes(z);
+    }
+    mapa.on('zoomend moveend', atualiza);
+    atualiza();
+  }
+  </script>
+</body>
+</html>
