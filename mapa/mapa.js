@@ -5,10 +5,12 @@
   'use strict';
 
   const D = window.DADOS_MAPA;
+  const aviso = document.getElementById('carregando');
   if (!D) {
-    document.body.textContent = 'Erro: o arquivo dados.js não foi carregado.';
+    if (aviso) aviso.textContent = 'Erro: os dados do mapa não foram carregados.';
     return;
   }
+  if (aviso) aviso.remove();
 
   // ------------------------------------------------------------------
   // Transliteração do ucraniano (sistema oficial de 2010). Para nomes em

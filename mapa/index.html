@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sinal de Vostok — Mapa de referência da Zona de Exclusão</title>
+  <meta name="claude:search" content="Mapa interativo de referência da Zona de Exclusão de Chornobyl, com grade de latitude e longitude, camadas de vegetação, água, estradas, ferrovias, construções e pontos de interesse. Permite buscar locais por nome ou tipo, ver coordenadas e detalhes de cada item. Parecido com um mapa topográfico ou um mapa de jogo de exploração.">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
   <link rel="stylesheet" href="mapa.css">
 </head>
@@ -38,7 +39,7 @@
     </section>
   </aside>
 
-  <main id="mapa"></main>
+  <main id="mapa"><div id="carregando">Carregando dados do mapa…</div></main>
 
   <script src="vendor/leaflet/leaflet.js"></script>
   <script src="dados.js"></script>

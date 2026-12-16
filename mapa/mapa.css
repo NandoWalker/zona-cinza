@@ -174,3 +174,13 @@ canvas.grade {
 }
 .leaflet-bar a { background: #2a2f2a; color: var(--texto); border-bottom-color: var(--borda); }
 .leaflet-bar a:hover { background: #3a403a; }
+
+#carregando {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--suave);
+  font-size: 15px;
+  z-index: 1000;
+}
