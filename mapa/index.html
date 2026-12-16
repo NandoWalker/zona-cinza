@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sinal de Vostok — Mapa de referência da Zona de Exclusão</title>
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="mapa.css">
+</head>
+<body>
+  <aside id="painel">
+    <header>
+      <h1>Zona de Exclusão de Chornobyl</h1>
+      <p class="sub">Mapa de referência · Sinal de Vostok</p>
+    </header>
+
+    <section>
+      <input id="busca" type="search" autocomplete="off"
+             placeholder="Buscar nome ou tipo (ex.: Prypiat, escola)">
+      <ul id="resultados"></ul>
+    </section>
+
+    <section>
+      <h2>Camadas</h2>
+      <div id="camadas"></div>
+      <label class="opcao"><input type="checkbox" id="grade-ativa" checked> Grade de latitude/longitude</label>
+      <label class="opcao"><input type="checkbox" id="rotulos-ativos" checked> Nomes das localidades</label>
+    </section>
+
+    <section>
+      <h2>Locais com nome</h2>
+      <div id="indice"></div>
+    </section>
+
+    <section id="info">
+      <h2>Dados</h2>
+      <div id="info-conteudo"></div>
+    </section>
+  </aside>
+
+  <main id="mapa"></main>
+
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="dados.js"></script>
+  <script src="mapa.js"></script>
+</body>
+</html>
