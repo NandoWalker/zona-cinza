@@ -21,6 +21,7 @@
   // Kit inicial provisório para teste (fácil de ajustar ou zerar depois).
   const ITENS_INICIAIS = {
     faca_silex: 1,
+    silex: 2,
     fosforos: 10,
     tocha: 1,
     carne_enlatada: 2,
@@ -108,15 +109,37 @@
   };
 
   const bolsa = {};
+  const garagem = {}; // veículos montados, quebrados e carcaças (dados/veiculos.js) -> qtd
   let mochila = null; // id da mochila equipada
   const ouvintes = [];
 
-  // Mapa reverso: nome exato do item -> id
-  let porNome = null;
+  // Mapa reverso: nome exato do item/veículo -> id
+  let porNome = null, veicPorNome = null;
   function garanteMapaNomes() {
     if (porNome) return;
     porNome = {};
     for (const id in ITENS) porNome[ITENS[id].nome] = id;
+    veicPorNome = {};
+    for (const tab of [globalThis.VEICULOS, globalThis.VEICULOS_QUEBRADOS, globalThis.CARCACAS, globalThis.DESTROCOS]) {
+      if (!tab) continue;
+      for (const id in tab) veicPorNome[tab[id].nome] = id;
+    }
+  }
+
+  function infoVeiculo(id) {
+    for (const [tipo, tab] of [['montado', globalThis.VEICULOS], ['quebrado', globalThis.VEICULOS_QUEBRADOS], ['carcaca', globalThis.CARCACAS], ['destroco', globalThis.DESTROCOS]]) {
+      if (tab && tab[id]) return { ...tab[id], tipo };
+    }
+    return null;
+  }
+
+  function resolverVeiculoId(chave) {
+    if (!chave) return null;
+    if (infoVeiculo(chave)) return chave;
+    garanteMapaNomes();
+    if (veicPorNome[chave]) return veicPorNome[chave];
+    if (globalThis.VEICULOS_APELIDOS && VEICULOS_APELIDOS[chave]) return VEICULOS_APELIDOS[chave];
+    return null;
   }
 
   function resolverId(chave) {
@@ -151,20 +174,33 @@
     if (ITENS_GRUPOS[idOuNome]) {
       return ITENS_GRUPOS[idOuNome].reduce((s, id) => s + (bolsa[id] || 0), 0);
     }
+    if (globalThis.VEICULOS_GRUPOS && VEICULOS_GRUPOS[idOuNome]) {
+      return VEICULOS_GRUPOS[idOuNome].reduce((s, id) => s + (garagem[id] || 0), 0);
+    }
     const id = resolverId(idOuNome);
-    return id ? (bolsa[id] || 0) : 0;
+    if (id) return bolsa[id] || 0;
+    const vid = resolverVeiculoId(idOuNome);
+    return vid ? (garagem[vid] || 0) : 0;
   }
 
   function podeAdicionar(idOuNome, n) {
+    if (resolverVeiculoId(idOuNome)) return n > 0;
     const id = resolverId(idOuNome);
     if (!id || !(n > 0)) return false;
     return pesoAtual() + ITENS[id].peso * n <= pesoMaximo() + 1e-6;
   }
 
   function adicionar(idOuNome, n, op) {
-    const id = resolverId(idOuNome);
     const q = Math.floor(Number(n) || 0);
-    if (!id || !(q > 0)) return 0;
+    if (!(q > 0)) return 0;
+    const vid = resolverVeiculoId(idOuNome);
+    if (vid) {
+      garagem[vid] = (garagem[vid] || 0) + q;
+      notificar();
+      return q;
+    }
+    const id = resolverId(idOuNome);
+    if (!id) return 0;
     const forcar = op && op.forcar;
     let cabe = q;
     if (!forcar && ITENS[id].peso > 0) {
@@ -178,9 +214,45 @@
   }
 
   function remover(idOuNome, n) {
-    const id = resolverId(idOuNome);
     const q = Math.floor(Number(n) || 0);
-    if (!id || !(q > 0) || !bolsa[id]) return 0;
+    if (!(q > 0)) return 0;
+    if (ITENS_GRUPOS[idOuNome]) {
+      let falta = q;
+      for (const gid of ITENS_GRUPOS[idOuNome]) {
+        if (!bolsa[gid]) continue;
+        const t = Math.min(falta, bolsa[gid]);
+        bolsa[gid] -= t;
+        if (bolsa[gid] <= 0) delete bolsa[gid];
+        falta -= t;
+        if (falta <= 0) break;
+      }
+      if (falta < q) notificar();
+      return q - falta;
+    }
+    if (globalThis.VEICULOS_GRUPOS && VEICULOS_GRUPOS[idOuNome]) {
+      let falta = q;
+      for (const gid of VEICULOS_GRUPOS[idOuNome]) {
+        if (!garagem[gid]) continue;
+        const t = Math.min(falta, garagem[gid]);
+        garagem[gid] -= t;
+        if (garagem[gid] <= 0) delete garagem[gid];
+        falta -= t;
+        if (falta <= 0) break;
+      }
+      if (falta < q) notificar();
+      return q - falta;
+    }
+    const vid = resolverVeiculoId(idOuNome);
+    if (vid) {
+      if (!garagem[vid]) return 0;
+      const saiV = Math.min(q, garagem[vid]);
+      garagem[vid] -= saiV;
+      if (garagem[vid] <= 0) delete garagem[vid];
+      notificar();
+      return saiV;
+    }
+    const id = resolverId(idOuNome);
+    if (!id || !bolsa[id]) return 0;
     const sai = Math.min(q, bolsa[id]);
     bolsa[id] -= sai;
     if (bolsa[id] <= 0) {
@@ -253,10 +325,17 @@
       const c = ITENS[id].cat;
       contCat[c] = (contCat[c] || 0) + 1;
     }
-    if (catAtiva !== 'todas' && !contCat[catAtiva]) catAtiva = 'todas';
+    const contVeic = Object.keys(garagem).length;
+    if (catAtiva === 'veiculos' && !contVeic) catAtiva = 'todas';
+    else if (catAtiva !== 'todas' && catAtiva !== 'veiculos' && !contCat[catAtiva]) catAtiva = 'todas';
 
-    const ids = idsFiltrados();
-    if (!sel || !bolsa[sel] || (catAtiva !== 'todas' && ITENS[sel].cat !== catAtiva)) {
+    const ehAbaVeic = catAtiva === 'veiculos';
+    const ids = ehAbaVeic
+      ? Object.keys(garagem).sort((a, b) => (infoVeiculo(a)?.nome || a).localeCompare(infoVeiculo(b)?.nome || b, 'pt-BR'))
+      : idsFiltrados();
+    if (ehAbaVeic) {
+      if (!sel || !garagem[sel]) sel = ids[0] || null;
+    } else if (!sel || !bolsa[sel] || (catAtiva !== 'todas' && ITENS[sel].cat !== catAtiva)) {
       sel = ids[0] || null;
     }
 
@@ -269,10 +348,22 @@
       if (!contCat[c]) continue;
       abas += `<button class="inv-aba${catAtiva === c ? ' sel' : ''}" data-cat="${c}">${esc(CATEGORIAS_ITENS[c])} (${contCat[c]})</button>`;
     }
+    if (contVeic) {
+      abas += `<button class="inv-aba${ehAbaVeic ? ' sel' : ''}" data-cat="veiculos">Veículos (${contVeic})</button>`;
+    }
 
     let listaHtml = '';
     if (!ids.length) {
       listaHtml = '<div class="inv-vazio">Mochila vazia.</div>';
+    } else if (ehAbaVeic) {
+      for (const vid of ids) {
+        const v = infoVeiculo(vid);
+        listaHtml += `<button class="inv-item${vid === sel ? ' sel' : ''}" data-item="${vid}">` +
+          `<span class="inv-inome">${esc(v ? v.nome : vid)}</span>` +
+          `<span class="inv-iqtd">x${garagem[vid]}</span>` +
+          `<span class="inv-ipeso">${esc(v ? v.tipo : '')}</span>` +
+          `</button>`;
+      }
     } else {
       for (const id of ids) {
         const it = ITENS[id], n = bolsa[id];
@@ -286,7 +377,13 @@
     }
 
     let detHtml = '<div class="inv-vazio">Selecione um item.</div>';
-    if (sel && bolsa[sel]) {
+    if (ehAbaVeic && sel && garagem[sel]) {
+      const v = infoVeiculo(sel);
+      detHtml = `<h3>${esc(v ? v.nome : sel)}</h3>` +
+        `<div class="bp-sub">Veículo (${esc(v ? v.tipo : 'veículo')})</div>` +
+        `<div class="bp-linhas"><div><span>Quantidade</span><b>x${garagem[sel]}</b></div></div>` +
+        (v && v.obs ? `<p class="bp-obs">${esc(v.obs)}</p>` : '');
+    } else if (sel && bolsa[sel]) {
       const it = ITENS[sel], n = bolsa[sel], ef = EFEITOS_USO[sel];
       detHtml = `<h3>${esc(it.nome)}</h3>` +
         `<div class="bp-sub">${esc(CATEGORIAS_ITENS[it.cat] || it.cat)}</div>` +
@@ -393,13 +490,14 @@
   globalThis.Inventario = {
     PESO_BASE, BONUS_MOCHILA, EFEITOS_USO,
     iniciar, abrir, fechar, alternar,
-    qtd, adicionar, remover, podeAdicionar, resolverId, equiparMochila,
+    qtd, adicionar, remover, podeAdicionar, resolverId, resolverVeiculoId, infoVeiculo, equiparMochila,
     ouvir(f) { ouvintes.push(f); },
     get pesoAtual() { return pesoAtual(); },
     get pesoMaximo() { return pesoMaximo(); },
     get sobrecarregado() { return pesoAtual() > pesoMaximo() + 1e-6; },
     get mochila() { return mochila; },
     get aberto() { return aberto; },
-    get itens() { return { ...bolsa }; }
+    get itens() { return { ...bolsa }; },
+    get veiculos() { return { ...garagem }; }
   };
 })();

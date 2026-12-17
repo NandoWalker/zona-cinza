@@ -1,10 +1,13 @@
 // Tela do acampamento: o acampamento vai junto com o personagem e abre em qualquer lugar.
 // Cena 2D fixa com as estações (BANCADAS) desenhadas conforme o nível (ArteAcampamento).
-// Clicar numa estação abre o painel: receitas por nível e o custo para melhorar.
-// Enquanto o acampamento está aberto, a caminhada fica parada.
+// Ligado ao Inventario (inventario.js), Tempo (tempo.js) e Status (status.js):
+//   - Criar receitas (consome materiais/Fogo/Eletricidade, exige ferramentas sem gastá-las)
+//   - Construir e Melhorar estações (consome materiais, checa pré-requisitos e avança o Tempo)
+//   - Queimar combustível na Fogueira (gera Fogo), Gerador (gera Eletricidade) e Dormir no Descanso
 //
 //   Acampamento.abrir() / fechar() / alternar()
-//   Acampamento.niveis -> nível atual de cada estação (começa em BANCADAS[id].inicial)
+//   Acampamento.niveis   -> nível atual de cada estação
+//   Acampamento.recursos -> { fogo, eletricidade }
 (function () {
   'use strict';
 
@@ -16,23 +19,156 @@
   };
   const ESCALA = 0.95;
 
+  // Rendimento de Fogo por combustível na Fogueira (conforme bancadas.js)
+  const COMBUSTIVEIS_FOGO = [
+    { id: 'graveto', nome: 'Graveto', fogo: 1 },
+    { id: 'tronco', nome: 'Tronco', fogo: 4 },
+    { id: 'lenha', nome: 'Lenha', fogo: 5 },
+    { id: 'carvao', nome: 'Carvão', fogo: 10 }
+  ];
+
+  // Rendimento em lote explícito na descrição da receita em bancadas.js
+  const RENDIMENTO_RECEITA = {
+    'Pomada Curativa': 3,
+    'Ferro': 5
+  };
+
+  // Ferramentas e utensílios que, quando aparecem sem "xN", são apenas exigidos (não consumidos)
+  const FERRAMENTAS_NOMES = new Set([
+    'Faca', 'Machado', 'Pá', 'Pé de Cabra', 'Kit de Ferramentas', 'Ferramentas',
+    'Serra', 'Serra de Metal', 'Agulha', 'Soldador', 'Bigorna', 'Fole', 'Panela', 'Lata'
+  ]);
+
   const niveis = {};
   for (const id in BANCADAS) niveis[id] = BANCADAS[id].inicial;
 
-  let raiz, cena, painel, fundo, aberto = false, sel = null, previa = 1, detalhe = null;
+  const recursos = { fogo: 0, eletricidade: 0 };
+  let bomDescansoAte = 0, bomDescansoNivel = 0;
+
+  let raiz, cena, painel, fundo, hudRec, aberto = false, sel = null, previa = 1, detalhe = null;
+  let escolhaProd = 0, msgFeedback = '', msgErro = false;
+
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const max = (id) => BANCADAS[id].niveis.length;
 
-  // Sem inventário ainda: o personagem não tem nenhum item.
-  const quantidade = () => 0;
+  function feedback(txt, erro) {
+    msgFeedback = txt || '';
+    msgErro = !!erro;
+  }
 
-  // 'Lenha x10 + Machado' -> [{ nome: 'Lenha', qtd: 10 }, { nome: 'Machado', ferramenta: true }]
-  function itens(txt) {
+  // Quantidade disponível de uma opção unitária (item, grupo, veículo, recurso ou estação)
+  function qtdOpcao(nome) {
+    if (nome === 'Fogo') return recursos.fogo;
+    if (nome === 'Eletricidade') return recursos.eletricidade;
+    if (nome === 'Gerador') return niveis.gerador > 0 ? 1 : 0;
+    if (nome === 'Estufa') return niveis.estufa > 0 ? 1 : 0;
+    if (!globalThis.Inventario) return 0;
+    // Cola de Osso pode substituir Cola nas receitas da Bancada
+    if (nome === 'Cola') return Inventario.qtd('cola') + Inventario.qtd('cola_osso');
+    return Inventario.qtd(nome);
+  }
+
+  // Consome n unidades de uma opção unitária
+  function consumirOpcao(nome, n) {
+    if (!(n > 0)) return 0;
+    if (nome === 'Fogo') {
+      const u = Math.min(n, recursos.fogo);
+      recursos.fogo -= u;
+      return u;
+    }
+    if (nome === 'Eletricidade') {
+      const u = Math.min(n, recursos.eletricidade);
+      recursos.eletricidade -= u;
+      return u;
+    }
+    if (nome === 'Cola') {
+      const deCola = Inventario.remover('cola', n);
+      const resto = n - deCola;
+      return deCola + (resto > 0 ? Inventario.remover('cola_osso', resto) : 0);
+    }
+    return Inventario.remover(nome, n);
+  }
+
+  function ehFerramentaOpcao(op) {
+    if (FERRAMENTAS_NOMES.has(op)) return true;
+    if (ITENS_GRUPOS && ITENS_GRUPOS[op] && op !== 'Fruta' && op !== 'Frutas') return true;
+    const id = globalThis.Inventario && Inventario.resolverId(op);
+    return !!(id && ITENS[id] && ITENS[id].cat === 'ferramenta');
+  }
+
+  // Analisa string 'ItemA/ItemB x5 + Machado + Fogo x1'
+  function analisarLista(txt) {
     if (!txt) return [];
-    return txt.split(' + ').map((p) => {
-      const m = p.trim().match(/^(.*?)\s+x(\d+)$/);
-      return m ? { nome: m[1], qtd: +m[2] } : { nome: p.trim(), ferramenta: true };
+    return txt.split(' + ').map((parte) => {
+      const limpo = parte.trim();
+      const m = limpo.match(/^(.*?)\s+x(\d+)$/);
+      if (m) {
+        const rotulo = m[1].trim(), qtd = +m[2];
+        const opcoes = rotulo.split('/').map((s) => s.trim());
+        // evita contar duas vezes se Cola e Cola de Osso estiverem juntas
+        let tem = 0;
+        const vistos = new Set();
+        for (const op of opcoes) {
+          if (op === 'Cola') {
+            if (!vistos.has('cola')) { tem += Inventario.qtd('cola'); vistos.add('cola'); }
+            if (!vistos.has('cola_osso')) { tem += Inventario.qtd('cola_osso'); vistos.add('cola_osso'); }
+          } else {
+            const id = (globalThis.Inventario && Inventario.resolverId(op)) || op;
+            if (!vistos.has(id)) { tem += qtdOpcao(op); vistos.add(id); }
+          }
+        }
+        return { rotulo, opcoes, qtd, tem, ok: tem >= qtd };
+      }
+
+      // Sem "xN": pode ser ferramenta, estação ('Gerador'), recurso ('Fogo', 'Fogo/Bigorna') ou quantidade a definir
+      const opcoes = limpo.split('/').map((s) => s.trim());
+      if (limpo === 'Gerador') {
+        const ok = niveis.gerador > 0;
+        return { rotulo: 'Gerador construído', opcoes, estacao: true, ok };
+      }
+      if (limpo === 'Fogo') {
+        return { rotulo: 'Fogo', opcoes: ['Fogo'], qtd: 1, tem: recursos.fogo, ok: recursos.fogo >= 1 };
+      }
+      if (limpo === 'Fogo/Bigorna') {
+        const temBig = qtdOpcao('Bigorna') >= 1;
+        const temFogo = recursos.fogo >= 1;
+        return { rotulo: 'Bigorna ou Fogo x1', opcoes, especialFogoBigorna: true, ok: temBig || temFogo, usaBigorna: temBig };
+      }
+      if (opcoes.every(ehFerramentaOpcao)) {
+        const ok = opcoes.some((op) => qtdOpcao(op) >= 1);
+        return { rotulo: limpo, opcoes, ferramenta: true, ok };
+      }
+      return { rotulo: limpo, opcoes, indefinido: true, ok: false };
     });
+  }
+
+  function consumirLista(analisada) {
+    for (const item of analisada) {
+      if (item.ferramenta || item.estacao || item.indefinido) continue;
+      if (item.especialFogoBigorna) {
+        if (qtdOpcao('Bigorna') < 1) consumirOpcao('Fogo', 1);
+        continue;
+      }
+      let falta = item.qtd;
+      for (const op of item.opcoes) {
+        if (falta <= 0) break;
+        falta -= consumirOpcao(op, falta);
+      }
+    }
+  }
+
+  function checarRequerEstacao(reqTxt) {
+    if (!reqTxt) return { ok: true };
+    const m = reqTxt.match(/^(Gerador|Fogueira)\s+nível\s+(\d+)$/i);
+    if (m) {
+      const idEst = m[1].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+      const nvReq = +m[2];
+      return { ok: (niveis[idEst] || 0) >= nvReq, motivo: `Requer ${reqTxt}.` };
+    }
+    if (/Receita "Estufa"/i.test(reqTxt)) {
+      return { ok: false, motivo: 'Construa pela receita "Estufa" na Bancada de Trabalho (nível 5).' };
+    }
+    return { ok: true };
   }
 
   function tempo(min) {
@@ -40,6 +176,42 @@
     if (min < 60) return `${min} min`;
     const h = Math.floor(min / 60), m = min % 60;
     return m ? `${h} h ${m} min` : `${h} h`;
+  }
+
+  // Descobre o(s) produto(s) gerados por uma receita
+  function produtosDaReceita(nomeRec) {
+    if (RECEITA_PRODUZ && Object.prototype.hasOwnProperty.call(RECEITA_PRODUZ, nomeRec)) {
+      return RECEITA_PRODUZ[nomeRec];
+    }
+    const idItem = globalThis.Inventario && Inventario.resolverId(nomeRec);
+    if (idItem) return [idItem];
+    const idVeic = globalThis.Inventario && Inventario.resolverVeiculoId(nomeRec);
+    if (idVeic) return [idVeic];
+    return [];
+  }
+
+  function nomeProduto(id) {
+    if (ITENS[id]) return ITENS[id].nome;
+    const v = globalThis.Inventario && Inventario.infoVeiculo(id);
+    return v ? v.nome : id;
+  }
+
+  // ---------------------------------------------------------------- HUD de recursos do acampamento
+  function atualizaHudRecursos() {
+    if (!hudRec) return;
+    let extra = '';
+    if (bomDescansoNivel > 0 && Tempo.minutos < bomDescansoAte) {
+      const rom = ['', 'I', 'II', 'III'][bomDescansoNivel] || 'I';
+      const restH = Math.max(0.1, (bomDescansoAte - Tempo.minutos) / 60);
+      extra = `<span class="ac-buff">Bom Descanso ${rom} (${Tempo.duracao(restH)})</span>`;
+    }
+    const pAt = globalThis.Inventario ? Inventario.pesoAtual.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '0';
+    const pMx = globalThis.Inventario ? Inventario.pesoMaximo.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '25';
+    hudRec.innerHTML =
+      `<span>🔥 Fogo: <b>${recursos.fogo}</b></span>` +
+      `<span>⚡ Eletricidade: <b>${recursos.eletricidade}</b></span>` +
+      `<span>🎒 Mochila: <b>${pAt}/${pMx} kg</b></span>` +
+      extra;
   }
 
   // ---------------------------------------------------------------- cena
@@ -61,21 +233,35 @@
     }
     cena.querySelector('#a-estacoes').innerHTML = est;
     cena.querySelector('#a-rotulos').innerHTML = rot;
+    atualizaHudRecursos();
   }
 
   // ---------------------------------------------------------------- painel da estação
   function abrePainel(id) {
     sel = id;
+    escolhaProd = 0;
+    feedback('');
     previa = Math.max(1, niveis[id]);
-    detalhe = niveis[id] < max(id) ? { tipo: 'melhorar' } : null;
-    if (!detalhe) {
-      const r = primeiraReceita(id);
-      detalhe = r ? { tipo: 'receita', nivel: r[0], i: r[1] } : null;
+    const r = nTemReceitaPronta(id);
+    if (r) {
+      detalhe = { tipo: 'receita', nivel: r[0], i: r[1] };
+    } else if (niveis[id] < max(id)) {
+      detalhe = { tipo: 'melhorar' };
+      previa = niveis[id] + 1;
+    } else {
+      const p = primeiraReceita(id);
+      detalhe = p ? { tipo: 'receita', nivel: p[0], i: p[1] } : null;
     }
-    if (detalhe && detalhe.tipo === 'melhorar') previa = niveis[id] + 1;
     desenhaPainel();
     painel.hidden = false;
     fundo.hidden = false;
+  }
+
+  function nTemReceitaPronta(id) {
+    if (niveis[id] <= 0) return null;
+    const nv = BANCADAS[id].niveis;
+    for (let k = 0; k < niveis[id]; k++) if (nv[k].receitas.length) return [k + 1, 0];
+    return null;
   }
 
   function primeiraReceita(id) {
@@ -84,12 +270,13 @@
     return null;
   }
 
-  function fechaPainel() { painel.hidden = true; fundo.hidden = true; sel = null; }
+  function fechaPainel() { painel.hidden = true; fundo.hidden = true; sel = null; feedback(''); }
 
   function desenhaPainel() {
+    if (!sel) return;
+    atualizaHudRecursos();
     const B = BANCADAS[sel], n = niveis[sel], M = max(sel);
     const [w, h] = ArteAcampamento.caixa[sel];
-    // cabeçalho: desenho da estação no nível escolhido e os níveis para ver a aparência
     let pips = '';
     for (let k = 1; k <= M; k++) pips += `<button class="pip${k === previa ? ' sel' : ''}${k <= n ? ' feito' : ''}" data-previa="${k}">${k}</button>`;
     let html = `<div class="bp-cab">` +
@@ -100,7 +287,6 @@
       `<div class="bp-pips"><span>Aparência por nível:</span>${pips}</div></div>` +
       `<button class="bp-fechar" title="Fechar">✕</button></div>`;
 
-    // lista: melhorar + receitas por nível
     let lista = '';
     if (n < M) {
       const cls = detalhe && detalhe.tipo === 'melhorar' ? ' sel' : '';
@@ -122,45 +308,230 @@
     if (sl) sl.scrollIntoView({ block: 'nearest' });
   }
 
-  function listaItens(arr) {
+  function listaItensHtml(arr) {
     if (!arr.length) return '';
     return '<ul class="bp-mat">' + arr.map((it) => {
-      if (it.ferramenta) return `<li><span>${esc(it.nome)}</span><span class="q falta">ferramenta</span></li>`;
-      const tem = quantidade(it.nome);
-      return `<li><span>${esc(it.nome)}</span><span class="q${tem >= it.qtd ? '' : ' falta'}">${tem}/${it.qtd}</span></li>`;
+      if (it.ferramenta) {
+        return `<li><span>${esc(it.rotulo)} <em>(ferramenta)</em></span><span class="q${it.ok ? '' : ' falta'}">${it.ok ? 'ok' : 'falta'}</span></li>`;
+      }
+      if (it.estacao) {
+        return `<li><span>${esc(it.rotulo)}</span><span class="q${it.ok ? '' : ' falta'}">${it.ok ? 'ok' : 'construir'}</span></li>`;
+      }
+      if (it.especialFogoBigorna) {
+        const txt = it.usaBigorna ? 'Bigorna (ok)' : `${recursos.fogo}/1 Fogo`;
+        return `<li><span>${esc(it.rotulo)}</span><span class="q${it.ok ? '' : ' falta'}">${txt}</span></li>`;
+      }
+      if (it.indefinido) {
+        return `<li><span>${esc(it.rotulo)}</span><span class="q falta">qtd. a definir</span></li>`;
+      }
+      return `<li><span>${esc(it.rotulo)}</span><span class="q${it.ok ? '' : ' falta'}">${it.tem}/${it.qtd}</span></li>`;
     }).join('') + '</ul>';
   }
 
-  const completo = (arr) => arr.length > 0 && arr.every((it) => it.ferramenta ? false : quantidade(it.nome) >= it.qtd);
+  function msgHtml() {
+    if (!msgFeedback) return '';
+    return `<div class="${msgErro ? 'bp-falta' : 'bp-ok'}">${esc(msgFeedback)}</div>`;
+  }
 
   function desenhaDetalhe() {
     if (!detalhe) return '';
     const B = BANCADAS[sel], n = niveis[sel];
+
+    // -------------------------------------------------------------- Melhorar / Construir estação
     if (detalhe.tipo === 'melhorar') {
       const alvo = n + 1, c = B.niveis[alvo - 1].custo || {};
-      const mat = itens(c.materiais);
+      const mat = analisarLista(c.materiais);
+      const reqEst = checarRequerEstacao(c.requer);
+      const nvPers = globalThis.Personagem ? Personagem.nivel : null;
+      const faltaNv = nvPers !== null && c.sobrevivente && nvPers < c.sobrevivente;
+
       let o = `<h3>${n > 0 ? `Melhorar para nível ${alvo}` : 'Construir'}</h3>`;
       o += '<div class="bp-linhas">';
       o += `<div><span>Sobrevivente</span><b>${c.sobrevivente ? 'nível ' + c.sobrevivente : 'a definir'}</b></div>`;
       o += `<div><span>Tempo</span><b>${tempo(c.tempo)}</b></div>`;
       if (c.requer) o += `<div><span>Requer</span><b>${esc(c.requer)}</b></div>`;
       o += '</div>';
-      o += '<h4>Materiais</h4>' + (mat.length ? listaItens(mat) : '<p class="bp-vazio">Materiais a definir.</p>');
+      o += '<h4>Materiais</h4>' + (mat.length ? listaItensHtml(mat) : '<p class="bp-vazio">Materiais a definir.</p>');
       if (c.obs) o += `<p class="bp-obs">${esc(c.obs)}</p>`;
-      const pode = completo(mat) && !mat.some((it) => it.ferramenta);
-      o += `<button class="bp-acao" disabled>${n > 0 ? 'Melhorar' : 'Construir'}</button>`;
-      if (!pode) o += `<div class="bp-falta">${mat.length ? 'Faltam materiais.' : ''}</div>`;
+
+      const temTodosMat = mat.length > 0 && mat.every((it) => it.ok);
+      const pode = reqEst.ok && !faltaNv && temTodosMat;
+      o += `<button class="bp-acao" data-acao-melhorar="1"${pode ? '' : ' disabled'}>${n > 0 ? 'Melhorar' : 'Construir'}</button>`;
+
+      if (!reqEst.ok) o += `<div class="bp-falta">${esc(reqEst.motivo)}</div>`;
+      else if (faltaNv) o += `<div class="bp-falta">Exige sobrevivente nível ${c.sobrevivente}.</div>`;
+      else if (!mat.length || mat.some((it) => it.indefinido)) o += `<div class="bp-falta">Custo ainda a definir.</div>`;
+      else if (!temTodosMat) o += `<div class="bp-falta">Faltam materiais ou ferramentas.</div>`;
+      o += msgHtml();
       return o;
     }
+
+    // -------------------------------------------------------------- Receita / Ação da estação
     const r = B.niveis[detalhe.nivel - 1].receitas[detalhe.i];
-    const ing = itens(r.ingredientes);
-    let o = `<h3>${esc(r.nome)}</h3><div class="bp-sub">Nível ${detalhe.nivel}${detalhe.nivel > n ? ' · bloqueado' : ''}</div>`;
+    const desbloqueada = detalhe.nivel <= n;
+    let o = `<h3>${esc(r.nome)}</h3><div class="bp-sub">Nível ${detalhe.nivel}${!desbloqueada ? ' · bloqueado' : ''}</div>`;
     o += `<p>${esc(r.descricao)}</p>`;
-    o += '<h4>Ingredientes</h4>' + (ing.length ? listaItens(ing) : '<p class="bp-vazio">Ingredientes a definir.</p>');
-    o += '<button class="bp-acao" disabled>Criar</button>';
-    if (detalhe.nivel > n) o += `<div class="bp-falta">Libera no nível ${detalhe.nivel}.</div>`;
-    else if (ing.length) o += '<div class="bp-falta">Faltam materiais.</div>';
+
+    // Caso 1: Gerar Fogo na Fogueira
+    if (sel === 'fogueira' && r.nome === 'Fogo') {
+      o += `<h4>Combustíveis na mochila (Fogo atual: ${recursos.fogo})</h4><div class="ac-opcoes">`;
+      for (const cb of COMBUSTIVEIS_FOGO) {
+        const q = qtdOpcao(cb.id);
+        o += `<button class="bp-acao ac-btn-comb" data-queimar="${cb.id}"${desbloqueada && q > 0 ? '' : ' disabled'}>` +
+          `Queimar ${esc(cb.nome)} (+${cb.fogo} Fogo) · tem ${q}</button>`;
+      }
+      o += '</div>' + msgHtml();
+      return o;
+    }
+
+    // Caso 2: Dormir no Local de Descanso
+    if (sel === 'descanso' && r.nome === 'Dormir') {
+      const curaH = 2 + n * 1.5;
+      const cansH = 11 + n * 1.5;
+      o += `<div class="bp-linhas">` +
+        `<div><span>Recuperação por hora</span><b>Cansaço +${Math.round(cansH)}% · Vida +${curaH.toFixed(1).replace('.', ',')}%</b></div>` +
+        `<div><span>Efeito Bom Descanso (10 h)</span><b>${n >= 2 ? 'Ao dormir 9 h seguidas' : 'Libera na Tenda nível 2'}</b></div>` +
+        `</div>`;
+      o += '<h4>Escolher duração</h4><div class="ac-grade-dormir">';
+      for (const h of [1, 4, 8, 9]) {
+        o += `<button class="bp-acao" data-dormir="${h}"${desbloqueada ? '' : ' disabled'}>Dormir ${h} h${h >= 9 && n >= 2 ? ' (Bom Descanso)' : ''}</button>`;
+      }
+      o += '</div>' + msgHtml();
+      return o;
+    }
+
+    // Caso 3: Receitas normais, Gerador (Eletricidade) e Estufa
+    const ing = analisarLista(r.ingredientes);
+    o += '<h4>Ingredientes</h4>' + (ing.length ? listaItensHtml(ing) : '<p class="bp-vazio">Ingredientes a definir.</p>');
+
+    const prods = produtosDaReceita(r.nome);
+    if (prods.length > 1) {
+      if (escolhaProd >= prods.length) escolhaProd = 0;
+      o += '<h4>Escolha o item para criar</h4><div class="ac-escolhas">';
+      prods.forEach((pid, idx) => {
+        o += `<button class="inv-aba${idx === escolhaProd ? ' sel' : ''}" data-escolha="${idx}">${esc(nomeProduto(pid))}</button>`;
+      });
+      o += '</div>';
+    }
+
+    const ehGeradorGas = r.nome === 'Eletricidade (gasolina)';
+    const ehGeradorDie = r.nome === 'Eletricidade (diesel)';
+    const ehConstruirEstufa = r.nome === 'Estufa';
+
+    const temIng = ing.length > 0 && ing.every((it) => it.ok);
+    const idSaida = prods.length ? prods[Math.min(escolhaProd, prods.length - 1)] : null;
+    const qtdSaida = RENDIMENTO_RECEITA[r.nome] || 1;
+    const cabePeso = ehGeradorGas || ehGeradorDie || ehConstruirEstufa || !idSaida || Inventario.podeAdicionar(idSaida, qtdSaida);
+    const estufaJaExiste = ehConstruirEstufa && niveis.estufa >= 1;
+
+    const podeCriar = desbloqueada && temIng && !estufaJaExiste && cabePeso &&
+      (ehGeradorGas || ehGeradorDie || ehConstruirEstufa || !!idSaida);
+
+    const rotuloBotao = ehConstruirEstufa ? (estufaJaExiste ? 'Estufa já construída' : 'Construir Estufa')
+                      : (ehGeradorGas || ehGeradorDie) ? 'Gerar Eletricidade'
+                      : idSaida && qtdSaida > 1 ? `Criar (${qtdSaida}x)` : 'Criar';
+
+    o += `<button class="bp-acao" data-acao-criar="1"${podeCriar ? '' : ' disabled'}>${rotuloBotao}</button>`;
+
+    if (!desbloqueada) o += `<div class="bp-falta">Libera no nível ${detalhe.nivel}.</div>`;
+    else if (estufaJaExiste) o += `<div class="bp-falta">A Estufa já está construída no acampamento.</div>`;
+    else if (!ing.length || ing.some((it) => it.indefinido)) o += `<div class="bp-falta">Receita ainda a definir.</div>`;
+    else if (!temIng) o += `<div class="bp-falta">Faltam materiais ou ferramentas.</div>`;
+    else if (!cabePeso) o += `<div class="bp-falta">Sem capacidade de peso livre na mochila.</div>`;
+
+    o += msgHtml();
     return o;
+  }
+
+  // ---------------------------------------------------------------- executar ações
+  function executarMelhoria() {
+    const B = BANCADAS[sel], n = niveis[sel], M = max(sel);
+    if (n >= M) return;
+    const alvo = n + 1, c = B.niveis[alvo - 1].custo || {};
+    const mat = analisarLista(c.materiais);
+    const reqEst = checarRequerEstacao(c.requer);
+    if (!reqEst.ok || !mat.length || !mat.every((it) => it.ok)) return;
+
+    consumirLista(mat);
+    niveis[sel] = alvo;
+    previa = alvo;
+    if (c.tempo > 0) Tempo.avancar(c.tempo);
+    feedback(`${B.nome} evoluiu para o nível ${alvo}!`, false);
+    desenhaCena();
+    desenhaPainel();
+  }
+
+  function executarCriar() {
+    const B = BANCADAS[sel], n = niveis[sel];
+    if (!detalhe || detalhe.tipo !== 'receita' || detalhe.nivel > n) return;
+    const r = B.niveis[detalhe.nivel - 1].receitas[detalhe.i];
+    const ing = analisarLista(r.ingredientes);
+    if (!ing.length || !ing.every((it) => it.ok)) return;
+
+    if (r.nome === 'Eletricidade (gasolina)') {
+      consumirLista(ing);
+      recursos.eletricidade += 5;
+      feedback('+5 de Eletricidade gerada!', false);
+      return desenhaPainel();
+    }
+    if (r.nome === 'Eletricidade (diesel)') {
+      consumirLista(ing);
+      recursos.eletricidade += 10;
+      feedback('+10 de Eletricidade gerada!', false);
+      return desenhaPainel();
+    }
+    if (r.nome === 'Estufa') {
+      if (niveis.estufa >= 1) return;
+      consumirLista(ing);
+      niveis.estufa = 1;
+      Tempo.avancar(60);
+      feedback('Estufa construída no acampamento!', false);
+      desenhaCena();
+      return desenhaPainel();
+    }
+
+    const prods = produtosDaReceita(r.nome);
+    const idSaida = prods.length ? prods[Math.min(escolhaProd, prods.length - 1)] : null;
+    if (!idSaida) return;
+    const qtdSaida = RENDIMENTO_RECEITA[r.nome] || 1;
+    if (!Inventario.podeAdicionar(idSaida, qtdSaida)) {
+      feedback('Mochila cheia: libere peso antes de criar.', true);
+      return desenhaPainel();
+    }
+
+    consumirLista(ing);
+    Inventario.adicionar(idSaida, qtdSaida);
+    Tempo.avancar(15);
+    feedback(`Criado: ${nomeProduto(idSaida)}${qtdSaida > 1 ? ' x' + qtdSaida : ''}`, false);
+    desenhaPainel();
+  }
+
+  function executarQueimar(idComb) {
+    const cb = COMBUSTIVEIS_FOGO.find((x) => x.id === idComb);
+    if (!cb || niveis.fogueira <= 0 || qtdOpcao(cb.id) < 1) return;
+    Inventario.remover(cb.id, 1);
+    recursos.fogo += cb.fogo;
+    feedback(`+${cb.fogo} de Fogo (${cb.nome}).`, false);
+    desenhaPainel();
+  }
+
+  function executarDormir(horas) {
+    const h = Number(horas) || 0;
+    if (!(h > 0) || niveis.descanso <= 0) return;
+    const n = niveis.descanso;
+    const ganhoVida = (2 + n * 1.5) * h;
+    const ganhoCans = (11 + n * 1.5) * h;
+    Tempo.avancar(h * 60);
+    Status.alterar({ vida: ganhoVida, cansaco: ganhoCans });
+    if (h > 8 && n >= 2) {
+      bomDescansoNivel = n >= 7 ? 3 : n >= 5 ? 2 : 1;
+      bomDescansoAte = Tempo.minutos + 600; // 10 horas
+      const rom = ['', 'I', 'II', 'III'][bomDescansoNivel];
+      feedback(`Dormiu ${h} h · Efeito Bom Descanso ${rom} ativo por 10 h!`, false);
+    } else {
+      feedback(`Dormiu ${h} h · Cansaço e Vida recuperados.`, false);
+    }
+    desenhaPainel();
   }
 
   // ---------------------------------------------------------------- abrir e fechar
@@ -181,7 +552,7 @@
     fechaPainel();
     raiz.hidden = true;
     document.body.classList.remove('acampado');
-    Viagem.pausar(false);
+    if (!(globalThis.Inventario && Inventario.aberto)) Viagem.pausar(false);
     marcaBotao();
   }
 
@@ -197,11 +568,13 @@
       `<svg id="a-cena" viewBox="0 0 1920 1100" preserveAspectRatio="xMidYMid meet">${ArteAcampamento.defs()}` +
       `<image href="acampamento/chao.jpg" x="-480" y="-270" width="2880" height="1620" preserveAspectRatio="none"/>` +
       `<g id="a-estacoes"></g><g id="a-rotulos"></g></svg>` +
+      `<div id="a-recursos"></div>` +
       `<button id="a-fechar" title="Fechar acampamento">✕</button>` +
       `<div id="bp-fundo" hidden></div><div id="bancada-painel" hidden></div>`;
     cena = raiz.querySelector('#a-cena');
     painel = raiz.querySelector('#bancada-painel');
     fundo = raiz.querySelector('#bp-fundo');
+    hudRec = raiz.querySelector('#a-recursos');
     fundo.addEventListener('click', fechaPainel);
 
     cena.addEventListener('click', (e) => {
@@ -214,14 +587,31 @@
       if (!b) return;
       if (b.classList.contains('bp-fechar')) return fechaPainel();
       if (b.dataset.previa) { previa = +b.dataset.previa; return desenhaPainel(); }
-      if (b.dataset.melhorar) { detalhe = { tipo: 'melhorar' }; previa = niveis[sel] + 1; return desenhaPainel(); }
-      if (b.dataset.nivel) { detalhe = { tipo: 'receita', nivel: +b.dataset.nivel, i: +b.dataset.i }; return desenhaPainel(); }
+      if (b.dataset.melhorar) { feedback(''); detalhe = { tipo: 'melhorar' }; previa = niveis[sel] + 1; return desenhaPainel(); }
+      if (b.dataset.nivel) { feedback(''); escolhaProd = 0; detalhe = { tipo: 'receita', nivel: +b.dataset.nivel, i: +b.dataset.i }; return desenhaPainel(); }
+      if (b.dataset.escolha !== undefined) { escolhaProd = +b.dataset.escolha; return desenhaPainel(); }
+      if (b.dataset.acaoMelhorar) return executarMelhoria();
+      if (b.dataset.acaoCriar) return executarCriar();
+      if (b.dataset.queimar) return executarQueimar(b.dataset.queimar);
+      if (b.dataset.dormir) return executarDormir(b.dataset.dormir);
     });
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !aberto) return;
       if (!painel.hidden) fechaPainel(); else fechar();
     });
+    if (globalThis.Inventario) {
+      Inventario.ouvir(() => {
+        if (!aberto) return;
+        atualizaHudRecursos();
+        if (!painel.hidden) desenhaPainel();
+      });
+    }
   }
 
-  globalThis.Acampamento = { iniciar, abrir, fechar, alternar, niveis, get aberto() { return aberto; } };
+  globalThis.Acampamento = {
+    iniciar, abrir, fechar, alternar,
+    niveis, recursos,
+    get bomDescanso() { return Tempo.minutos < bomDescansoAte ? bomDescansoNivel : 0; },
+    get aberto() { return aberto; }
+  };
 })();
