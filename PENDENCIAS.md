@@ -38,7 +38,8 @@ Capacidade: base 25 kg + mochila (Saco +10, Simples +20, Turista +35, Expediçã
 (Bicicleta +80, Bicicleta com Carrinho +150, Carrinho Motorizado +150, Motocicleta +150 e mais rápida, carros +500 a +2100,
 caminhões +4000 a +15000 e mais lentos que carro na estrada).
 Peso e loot rebalanceados: materiais comuns mais leves e em maior quantidade; itens grandes (motor, bateria, pneu, barril,
-turbina, cofres, bigorna, soldador) continuam pesados e raros. Prédio maior na cidade = mais buscas
+turbina, cofres, bigorna, soldador) continuam pesados e raros.
+Depois disso, pedido do usuário: peso de TODOS os itens -35% (ex.: Motor a Gasolina 58,5 kg, Motor a Diesel 162,5 kg, Bateria 9,75 kg). Prédio maior na cidade = mais buscas
 (área do contorno: até 80 m² 1 busca; 80–200 2; 200–600 3; 600–2000 4; acima de 2000 5).
 Ferramentas sem durabilidade (faca, machado, pá, pé de cabra, kit, serra). Durabilidade só em luzes, armas, roupas/armaduras,
 máscaras e veículos.
@@ -58,7 +59,6 @@ Gerador das cidades: ferramentas/mapa/gerar_cidades.py (lê locais.js + parquet 
 ## O USUÁRIO VAI DECIDIR DEPOIS
 - Combate (volta depois).
 - Aparência das estações (rever tudo no final).
-- Peso dos itens grandes (motor 90/250 kg etc.): usuário vai pensar (opções: fabricar no local [feito], arrastar com sobrecarga, baixar peso).
 
 ## TESTADO NO NAVEGADOR (18/12/2026)
 - Lote de 18/12 (sem combate, sem baú, estações sem nível, abas fixas, luz, capacidade, peso/loot, buscas por tamanho):
