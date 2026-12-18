@@ -799,18 +799,23 @@
     caixa.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
-      aviso('');
       if (b.dataset.fechar) return fechar();
-      if (b.dataset.area !== undefined) { idxArea = +b.dataset.area; return desenhar(); }
-      if (b.dataset.vasculhar) return executarVasculhar();
-      if (b.dataset.eqluz) { Personagem.equipar(b.dataset.eqluz); return desenhar(); }
-      if (b.dataset.desbloq) return executarDesbloquear();
-      if (b.dataset.drenar) return drenarVeiculo(b.dataset.drenar);
-      if (b.dataset.desmontar) return desmontarVeiculo(b.dataset.desmontar);
-      if (b.dataset.pegar1) return pegarDoChao(b.dataset.pegar1, false);
-      if (b.dataset.pegartodoid) return pegarDoChao(b.dataset.pegartodoid, true);
-      if (b.dataset.pegartudo) return pegarTudoChao();
-      if (b.dataset.desmontarpeca) return desmontarDoChao(b.dataset.desmontarpeca);
+      aviso('');
+      const d = b.dataset;
+      if (d.area !== undefined) idxArea = +d.area;
+      else if (d.vasculhar) executarVasculhar();
+      else if (d.eqluz) Personagem.equipar(d.eqluz);
+      else if (d.desbloq) executarDesbloquear();
+      else if (d.drenar) drenarVeiculo(d.drenar);
+      else if (d.desmontar) desmontarVeiculo(d.desmontar);
+      else if (d.pegar1) pegarDoChao(d.pegar1, false);
+      else if (d.pegartodoid) pegarDoChao(d.pegartodoid, true);
+      else if (d.pegartudo) pegarTudoChao();
+      else if (d.desmontarpeca) desmontarDoChao(d.desmontarpeca);
+      else return;
+      // Redesenha sempre: as ações que param no meio (falta ferramenta, sem energia, mochila cheia)
+      // também mostram a mensagem.
+      if (aberto) desenhar();
     });
 
     document.addEventListener('keydown', (e) => {
