@@ -190,7 +190,6 @@
     t72_destroco: { nome: 'Tanque T-72 (destroço)' },
     mi8_quebrado: { nome: 'Mi-8 Quebrado' }
   };
-  for (const id in DESTROCOS) DESTROCOS[id].obs = 'Destroço fixo: não desmonta em sucata; serve de base de restauração.';
 
   // ---------------------------------------------------------------- desmontar as próprias peças
   const DESMONTAR_PECAS = {
@@ -210,8 +209,6 @@
 
   // ---------------------------------------------------------------- nomes usados nas receitas
   const VEICULOS_APELIDOS = {
-    'Moto Quebrada': 'motocicleta_quebrada',
-    'Carcaça VAZ-2101': 'vaz2101_desmontado',
     'GAZ-24': 'gaz24',
     'Volga': 'gaz24'
   };

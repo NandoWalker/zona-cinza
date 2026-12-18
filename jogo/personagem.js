@@ -32,7 +32,6 @@
     if (globalThis.DADOS_ROUPAS && DADOS_ROUPAS[id]) return DADOS_ROUPAS[id].durMax;
     if (globalThis.DADOS_MASCARAS && DADOS_MASCARAS[id]) return DADOS_MASCARAS[id].durMax;
     if (globalThis.DADOS_LUZ && DADOS_LUZ[id]) return DADOS_LUZ[id].durMax;
-    if (globalThis.DADOS_FERRAMENTAS && DADOS_FERRAMENTAS[id]) return DADOS_FERRAMENTAS[id];
     return 0;
   }
 
@@ -193,11 +192,9 @@
     return null;
   }
 
-  function usarFerramenta(chave, usos) {
-    const id = encontrarFerramenta(chave);
-    if (!id) return false;
-    gastarDurabilidade(id, usos || 1);
-    return id;
+  // Ferramentas não têm durabilidade: só precisa ter na mochila
+  function usarFerramenta(chave) {
+    return encontrarFerramenta(chave) || false;
   }
 
   // ---------------------------------------------------------------- Bônus agregados

@@ -32,7 +32,7 @@
           R('Faca de Sílex', 'Ferramenta de esfolar: carneia animais e corta trapos.', 'Graveto x1 + Sílex x1 + Trapos x1'),
           R('Besta Simples', 'Arma silenciosa de distância: ideal para caçar gastando pouco.', 'Lenha x2 + Corda/Trapos x2 + Cola/Fita x1 + Faca'),
           R('Virote de Besta', 'Munição de besta: usada em todas as bestas.', 'Graveto/Lenha x1 + Sucata/Sílex x1'),
-          R('Bicicleta', 'Veículo sem combustível: mais velocidade e carga no início.', 'Bicicleta Quebrada x1 + Peças de Bicicleta x1 + Fita Isolante x2 + Ferramentas')),
+          R('Bicicleta', 'Veículo sem combustível: mais velocidade e carga no início.', 'Peças de Bicicleta x1 + Fita Isolante x2 + Ferramentas')),
         N(C(5, 5, 'Pregos x3 + Parafusos x3 + Fita Isolante x2'),
           R('Tecido', 'Material têxtil: base para roupas, tendas e armaduras.', 'Trapos Limpos x2 + Linha x2 + Agulha'),
           R('Roupas Caseiras', 'Roupa básica: protege do frio, de pequenos cortes e de radiação leve.', 'Tecido x4 + Linha x5 + Agulha'),
@@ -66,7 +66,7 @@
           R('Besta Pesada', 'Besta de elite: maior dano e alcance das bestas, caça sem gastar pólvora.', 'Lenha x5 + Pregos x5 + Arame x5 + Fita Isolante/Cola x5 + Óleo de Máquina x50 + Chapas de Metal x10 + Serra de Metal + Kit de Ferramentas'),
           R('Espingarda de Chumbinho / Mosquete', 'Armas de tiro único: gastam pouca pólvora e chumbo, alto dano por tiro.', 'Cano de Ferro x1 + Tábua x2 + Fita/Cola x4 + Parafusos x2'),
           R('Máscara de Gás MM-1', 'Proteção média contra radiação: filtra bem a radiação das cidades.', 'Peças de Borracha x3 + Carvão Ativado x8 + Chapa de Metal x1 + Fita Isolante x4'),
-          R('Motocicleta', 'Veículo médio a gasolina: ótima velocidade na estrada.', 'Moto Quebrada x1 + Peças de Moto x10 + Fita Isolante x50 + Arame x10 + Óleo de Máquina x250 + Pneus x2 + Kit de Ferramentas'),
+          R('Motocicleta', 'Veículo médio a gasolina: ótima velocidade na estrada.', 'Peças de Moto x10 + Fita Isolante x50 + Arame x10 + Óleo de Máquina x250 + Pneus x2 + Kit de Ferramentas'),
           R('Peças Básicas', 'Componente mecânico: pedido em quase todas as melhorias de bancada e consertos.', 'Sucata de Metal x15 + Parafusos x2 + Pregos x2 + Kit de Ferramentas'),
           R('Machado Caseiro de Metal', 'Ferramenta de lenhador: corta muita lenha e dura bastante.', 'Chapa de Metal x3 + Tábua x1 + Fita Isolante x3'),
           R('Lança Artesanal de Metal', 'Arma branca média: mais dano e chance de sangramento.', 'Cano/Chapa de Metal x2 + Lenha x2 + Fita Isolante x3'),
@@ -84,13 +84,13 @@
           R('Rifle Caseiro', 'Fuzil artesanal: tiro preciso de longe que perfura armaduras simples.', 'Canos de Ferro x2 + Tábuas x2 + Alumínio x3 + Fita/Cola x5 + Parafuso x1 + Mola x1 + Eletricidade x1 + Kit de Ferramentas'),
           R('Espingarda IZh-18', 'Escopeta de cano único: alto dano de perto, cartucho calibre 12.', 'Cano de Ferro x1 + Tábua x2 + Peças de Arma x3 + Mola x1 + Parafusos x3'),
           R('Máscara de Gás GP-5', 'Máscara fechada: boa proteção contra radiação em cidades médias.', 'Peças de Borracha x4 + Carvão Ativado x10 + Alumínio x2 + Fita Isolante x4'),
-          R('Carro ZAZ-968', 'Primeiro automóvel: carro compacto a gasolina, leva centenas de kg.', 'ZAZ-968 Quebrado x1 + Motor a Gasolina x1 + Bateria de Carro x1 + Peças Automotivas x8 + Pneus x4 + Velas de Ignição x4 + Óleo de Máquina x400 + Fita Isolante x40 + Arame x10 + Kit de Ferramentas'),
+          R('Carro ZAZ-968', 'Primeiro automóvel: carro compacto a gasolina, leva centenas de kg.', 'Motor a Gasolina x1 + Bateria de Carro x1 + Peças Automotivas x8 + Pneus x4 + Velas de Ignição x4 + Óleo de Máquina x400 + Fita Isolante x40 + Arame x10 + Kit de Ferramentas'),
           R('Bateria de Carro', 'Componente elétrico: indispensável para carros, caminhões e o Gerador.', 'Bateria Quebrada x1 + Ácido Sulfúrico x2 + Água Limpa x2 + Eletricidade x2'),
           R('Munição de Fuzil de Assalto', 'Munição militar 5,45 mm: para fuzis AK e metralhadoras RPK.', 'Chumbo x2 + Pólvora x1 + Espoleta x1 + Cápsula de Fuzil x1 + Fogo + Ferramentas'),
           R('Revólver Nagant', 'Arma curta precisa: bom dano e conserto barato.', 'Ferro x4 + Peças de Arma x3 + Tábua x1 + Mola x1 + Parafusos x3'),
           R('Fuzil AKS-74U', 'Fuzil de assalto curto: equilíbrio entre dano e mobilidade.', 'Ferro x4 + Alumínio x2 + Peças de Arma x4 + Mola x2 + Parafusos x4 + Eletricidade x1'),
           R('Metralhadora DP-27', 'Metralhadora leve: rajada pesada contra grupos e animais grandes.', 'Ferro x8 + Peças de Arma x6 + Tábua x2 + Molas x3 + Parafusos x6 + Óleo de Máquina x150'),
-          R('Carro VAZ-2101', 'Sedã: mais porta-malas, velocidade e economia que o ZAZ-968.', 'Carcaça VAZ-2101 x1 + Motor a Gasolina x1 + Bateria de Carro x1 + Peças Automotivas x10 + Pneus x4 + Cabos Elétricos x30 + Peças de Borracha x6 + Parafusos x8 + Arame x10 + Fita Isolante x10 + Óleo de Máquina x500')),
+          R('Carro VAZ-2101', 'Sedã: mais porta-malas, velocidade e economia que o ZAZ-968.', 'Motor a Gasolina x1 + Bateria de Carro x1 + Peças Automotivas x10 + Pneus x4 + Cabos Elétricos x30 + Peças de Borracha x6 + Parafusos x8 + Arame x10 + Fita Isolante x10 + Óleo de Máquina x500')),
         N(C(35, 480, 'Peças Básicas x10 + Chapas de Metal x10 + Cabos Elétricos x5 + Parafusos x15 + Tábuas x10 + Pregos x20 + Eletricidade x5 + Kit de Ferramentas'),
           R('Mochila de Expedição', 'Mochila pesada (+50 kg): uma das maiores cargas para andar a pé.', 'Alumínio x10 + Couro Curtido x15 + Lona x8 + Tecido x20 + Linha x30 + Parafusos x4 + Agulha + Ferramentas'),
           R('Armadura de Couro', 'Armadura resistente: boa blindagem e manutenção barata com couro curtido.', 'Couro Curtido x15 + Couro Fervido x10 + Tecido x15 + Linha x30 + Chapas de Metal x4'),
@@ -164,7 +164,7 @@
           R('Traje de Proteção Ambiental', 'Traje blindado: alta blindagem e proteção máxima contra radiação, ácido e fogo.', 'Liga de Titânio x15 + Capacitor de Alto Desempenho x5 + Couro de Qualidade x15 + Cobre x20 + Peças de Borracha x15 + Lona x15 + Eletricidade x10'),
           R('Clava de Choque', 'Arma branca elétrica: alto dano e atordoa o alvo, que perde o turno.', 'Aço x15 + Capacitor de Alto Desempenho x2 + Cabos Elétricos x5 + Peças de Borracha x5 + Eletricidade x5'),
           R('Pistola Pepperbox / OTs-33', 'Armas curtas de fim de jogo: dano máximo com 1 PA.', 'Aço x15 + Liga de Titânio x5 + Peças de Arma x14 + Molas x6 + Eletricidade x5'),
-          R('Helicóptero Mi-8', 'Aeronave de carga: voa em linha reta sobre rio e pântano, muito rápido, levando toneladas.', 'Mi-8 Quebrado x1 + Motor a Diesel/Turbina x2 + Liga de Titânio x50 + Aço x100 + Peças Automotivas/Aviação x60 + Baterias de Carro x4 + Cabos Elétricos x30 + Capacitor de Alto Desempenho x10 + Óleo de Máquina x1000'))
+          R('Helicóptero Mi-8', 'Aeronave de carga: voa em linha reta sobre rio e pântano, muito rápido, levando toneladas.', 'Motor a Diesel/Turbina x2 + Liga de Titânio x50 + Aço x100 + Peças Automotivas/Aviação x60 + Baterias de Carro x4 + Cabos Elétricos x30 + Capacitor de Alto Desempenho x10 + Óleo de Máquina x1000'))
       ]
     },
 

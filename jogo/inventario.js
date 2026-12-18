@@ -526,7 +526,7 @@
             (dAt < v.durMax ? `<button class="inv-btn-sec" data-repveic="${sel}">Reparar (${ITENS[rep.item].nome} x${rep.qtd} + ${rep.ferr})</button>` : '') +
           `</div>`;
       } else {
-        detHtml += `</div>` + (v && v.obs ? `<p class="bp-obs">${esc(v.obs)}</p>` : `<p class="bp-obs">Chassi ou carcaça usado como base nas receitas de veículos da Bancada de Trabalho.</p>`);
+        detHtml += `</div>`;
       }
     } else if (sel && bolsa[sel]) {
       const it = ITENS[sel], n = bolsa[sel], ef = EFEITOS_USO[sel];
@@ -687,6 +687,7 @@
       if (!d) return;
       const repor = (alvo, novo) => { for (const k in alvo) delete alvo[k]; Object.assign(alvo, novo || {}); };
       repor(bolsa, d.bolsa); repor(garagem, d.garagem); repor(durVeiculos, d.durVeiculos);
+      for (const vid in garagem) if (!VEICULOS[vid]) delete garagem[vid];
       mochila = d.mochila || null;
       veiculoAtivo = d.veiculoAtivo || null;
       combAcum = Number(d.combAcum) || 0;

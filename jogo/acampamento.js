@@ -83,7 +83,7 @@
   let bomDescansoAte = 0, bomDescansoNivel = 0;
 
   let raiz, cena, painel, fundo, hudRec, aberto = false, sel = null, previa = 1, detalhe = null;
-  let escolhaProd = 0, msgFeedback = '', msgErro = false;
+  let escolhaProd = 0, msgFeedback = '', msgErro = false, catBau = 'todas';
 
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const max = (id) => BANCADAS[id].niveis.length;
@@ -91,6 +91,34 @@
   function feedback(txt, erro) {
     msgFeedback = txt || '';
     msgErro = !!erro;
+  }
+
+  // ---------------------------------------------------------------- itens no acampamento = mochila + baú
+  // Ids de item aceitos por um nome de receita (grupo genérico como 'Machado' ou item único)
+  function idsDoNome(nome) {
+    if (globalThis.ITENS_GRUPOS && ITENS_GRUPOS[nome]) return ITENS_GRUPOS[nome];
+    const id = Inventario.resolverId(nome);
+    return id ? [id] : [];
+  }
+
+  function qtdItem(nome) {
+    return Inventario.qtd(nome) + idsDoNome(nome).reduce((s, id) => s + (bau[id] || 0), 0);
+  }
+
+  // Gasta n unidades: primeiro do baú, depois da mochila
+  function gastarItem(nome, n) {
+    let falta = n;
+    for (const id of idsDoNome(nome)) {
+      if (falta <= 0) break;
+      const t = Math.min(falta, bau[id] || 0);
+      if (t > 0) {
+        bau[id] -= t;
+        if (bau[id] <= 0) delete bau[id];
+        falta -= t;
+      }
+    }
+    if (falta > 0) falta -= Inventario.remover(nome, falta);
+    return n - falta;
   }
 
   // Quantidade disponível de uma opção unitária (item, grupo, veículo, recurso ou estação)
@@ -101,8 +129,8 @@
     if (nome === 'Estufa') return niveis.estufa > 0 ? 1 : 0;
     if (!globalThis.Inventario) return 0;
     // Cola de Osso pode substituir Cola nas receitas da Bancada
-    if (nome === 'Cola') return Inventario.qtd('cola') + Inventario.qtd('cola_osso');
-    return Inventario.qtd(nome);
+    if (nome === 'Cola') return qtdItem('cola') + qtdItem('cola_osso');
+    return qtdItem(nome);
   }
 
   // Consome n unidades de uma opção unitária
@@ -119,11 +147,11 @@
       return u;
     }
     if (nome === 'Cola') {
-      const deCola = Inventario.remover('cola', n);
+      const deCola = gastarItem('cola', n);
       const resto = n - deCola;
-      return deCola + (resto > 0 ? Inventario.remover('cola_osso', resto) : 0);
+      return deCola + (resto > 0 ? gastarItem('cola_osso', resto) : 0);
     }
-    return Inventario.remover(nome, n);
+    return gastarItem(nome, n);
   }
 
   function ehFerramentaOpcao(op) {
@@ -147,8 +175,8 @@
         const vistos = new Set();
         for (const op of opcoes) {
           if (op === 'Cola') {
-            if (!vistos.has('cola')) { tem += Inventario.qtd('cola'); vistos.add('cola'); }
-            if (!vistos.has('cola_osso')) { tem += Inventario.qtd('cola_osso'); vistos.add('cola_osso'); }
+            if (!vistos.has('cola')) { tem += qtdItem('cola'); vistos.add('cola'); }
+            if (!vistos.has('cola_osso')) { tem += qtdItem('cola_osso'); vistos.add('cola_osso'); }
           } else {
             const id = (globalThis.Inventario && Inventario.resolverId(op)) || op;
             if (!vistos.has(id)) { tem += qtdOpcao(op); vistos.add(id); }
@@ -452,7 +480,7 @@
     }
 
     if (sel === 'leitura' && r.nome === 'Arrombar Cofre') {
-      o += `<h4>Cofres na mochila</h4><div class="ac-opcoes">`;
+      o += `<h4>Cofres na mochila e no baú</h4><div class="ac-opcoes">`;
       for (const cf of COFRES_MESA) {
         const q = qtdOpcao(cf.id);
         const pode = q > 0 && podeAbrirCofre(cf.id);
@@ -488,10 +516,9 @@
     const baseQtd = RENDIMENTO_RECEITA[r.nome] || 1;
     const multEstufa = sel === 'estufa' && globalThis.Personagem ? (1 + Personagem.nivelPerk('fazendeiro') * 0.20) : 1;
     const qtdSaida = Math.max(1, Math.round(baseQtd * multEstufa));
-    const cabePeso = ehGeradorGas || ehGeradorDie || ehConstruirEstufa || !idSaida || Inventario.podeAdicionar(idSaida, qtdSaida);
     const estufaJaExiste = ehConstruirEstufa && niveis.estufa >= 1;
 
-    const podeCriar = desbloqueada && temIng && !estufaJaExiste && cabePeso &&
+    const podeCriar = desbloqueada && temIng && !estufaJaExiste &&
       (ehGeradorGas || ehGeradorDie || ehConstruirEstufa || !!idSaida);
 
     const rotuloBotao = ehConstruirEstufa ? (estufaJaExiste ? 'Estufa já construída' : 'Construir Estufa')
@@ -504,7 +531,6 @@
     else if (estufaJaExiste) o += `<div class="bp-falta">A Estufa já está construída no acampamento.</div>`;
     else if (!ing.length || ing.some((it) => it.indefinido)) o += `<div class="bp-falta">Receita ainda a definir.</div>`;
     else if (!temIng) o += `<div class="bp-falta">Faltam materiais ou ferramentas.</div>`;
-    else if (!cabePeso) o += `<div class="bp-falta">Sem capacidade de peso livre na mochila.</div>`;
 
     o += msgHtml();
     return o;
@@ -565,58 +591,57 @@
     const baseQtd = RENDIMENTO_RECEITA[r.nome] || 1;
     const multEstufa = sel === 'estufa' && globalThis.Personagem ? (1 + Personagem.nivelPerk('fazendeiro') * 0.20) : 1;
     const qtdSaida = Math.max(1, Math.round(baseQtd * multEstufa));
-    if (!Inventario.podeAdicionar(idSaida, qtdSaida)) {
-      feedback('Mochila cheia: libere peso antes de criar.', true);
-      return desenhaPainel();
-    }
-
     consumirLista(ing);
-    Inventario.adicionar(idSaida, qtdSaida);
+    // O que não couber na mochila vai para o baú
+    const noBau = qtdSaida - Inventario.adicionar(idSaida, qtdSaida);
+    if (noBau > 0 && ITENS[idSaida]) bau[idSaida] = (bau[idSaida] || 0) + noBau;
     Tempo.avancar(15);
     if (globalThis.Personagem) Personagem.ganharXP(8 + detalhe.nivel * 4, 'criar');
-    feedback(`Criado: ${nomeProduto(idSaida)}${qtdSaida > 1 ? ' x' + qtdSaida : ''}`, false);
+    feedback(`Criado: ${nomeProduto(idSaida)}${qtdSaida > 1 ? ' x' + qtdSaida : ''}` +
+      (noBau > 0 ? ` (mochila cheia: ${noBau === qtdSaida ? 'foi' : noBau + ' foram'} para o baú)` : ''), false);
+    desenhaCena();
     desenhaPainel();
   }
 
   function executarLer(idLeitura) {
     if (qtdOpcao(idLeitura) <= 0) return;
     const ehLivro = idLeitura === 'livro';
-    Inventario.remover(idLeitura, 1);
+    consumirOpcao(idLeitura, 1);
     Tempo.avancar(ehLivro ? 90 : 45);
     Status.gastar('trabalhar', ehLivro ? 0.5 : 0.25);
     const ganho = ehLivro ? 340 : 140;
     if (globalThis.Personagem) Personagem.ganharXP(ganho, 'leitura');
     if (globalThis.Diario) Diario.registrar(`Estudou ${ITENS[idLeitura].nome} (+${ganho} XP).`, 'personagem');
     feedback(`Leitura concluída: +${ganho} XP!`, false);
+    desenhaCena();
     desenhaPainel();
   }
 
   function podeAbrirCofre(idCofre) {
     if (!globalThis.Personagem) return false;
     if (idCofre === 'cofre_pequeno') {
-      return qtdOpcao('gazua') >= 1 || (!!Personagem.encontrarFerramenta('Pé de Cabra') && !!Personagem.encontrarFerramenta('Kit de Ferramentas'));
+      return qtdOpcao('gazua') >= 1 || (qtdOpcao('Pé de Cabra') >= 1 && qtdOpcao('Kit de Ferramentas') >= 1);
     }
     if (idCofre === 'cofre_medio') {
-      return qtdOpcao('gazua') >= 2 || (!!Personagem.encontrarFerramenta('Serra') && !!Personagem.encontrarFerramenta('Pé de Cabra'));
+      return qtdOpcao('gazua') >= 2 || (qtdOpcao('Serra') >= 1 && qtdOpcao('Pé de Cabra') >= 1);
     }
-    return qtdOpcao('explosivo_plastico') >= 1 || (qtdOpcao('gazua') >= 3 && !!Personagem.encontrarFerramenta('Serra'));
+    return qtdOpcao('explosivo_plastico') >= 1 || (qtdOpcao('gazua') >= 3 && qtdOpcao('Serra') >= 1);
   }
 
   function executarArrombarCofre(idCofre) {
     const cf = COFRES_MESA.find((x) => x.id === idCofre);
     if (!cf || qtdOpcao(idCofre) <= 0 || !podeAbrirCofre(idCofre)) return;
+    // Gazua e explosivo são gastos; ferramentas só precisam existir (sem durabilidade)
     if (idCofre === 'cofre_pequeno') {
-      if (qtdOpcao('gazua') >= 1) Inventario.remover('gazua', 1);
-      else { Personagem.usarFerramenta('Pé de Cabra', 2); Personagem.usarFerramenta('Kit de Ferramentas', 2); }
+      if (qtdOpcao('gazua') >= 1) consumirOpcao('gazua', 1);
     } else if (idCofre === 'cofre_medio') {
-      if (qtdOpcao('gazua') >= 2) Inventario.remover('gazua', 2);
-      else { Personagem.usarFerramenta('Serra', 3); Personagem.usarFerramenta('Pé de Cabra', 3); }
+      if (qtdOpcao('gazua') >= 2) consumirOpcao('gazua', 2);
     } else {
-      if (qtdOpcao('explosivo_plastico') >= 1) Inventario.remover('explosivo_plastico', 1);
-      else { Inventario.remover('gazua', 3); Personagem.usarFerramenta('Serra', 4); }
+      if (qtdOpcao('explosivo_plastico') >= 1) consumirOpcao('explosivo_plastico', 1);
+      else consumirOpcao('gazua', 3);
     }
     // Remove primeiro o cofre pesado para abrir espaço na mochila!
-    Inventario.remover(idCofre, 1);
+    consumirOpcao(idCofre, 1);
     Tempo.avancar(cf.min);
     Status.gastar('trabalhar', cf.min / 60);
     const ganhos = [];
@@ -629,15 +654,17 @@
     if (globalThis.Personagem) Personagem.ganharXP(cf.xp, 'cofre');
     if (globalThis.Diario) Diario.registrar(`Arrombou ${cf.nome}: ${ganhos.join(', ')}.`, 'saque');
     feedback(`Cofre aberto (+${cf.xp} XP): ${ganhos.join(', ')}`, false);
+    desenhaCena();
     desenhaPainel();
   }
 
   function executarQueimar(idComb) {
     const cb = COMBUSTIVEIS_FOGO.find((x) => x.id === idComb);
     if (!cb || niveis.fogueira <= 0 || qtdOpcao(cb.id) < 1) return;
-    Inventario.remover(cb.id, 1);
+    consumirOpcao(cb.id, 1);
     recursos.fogo += cb.fogo;
     feedback(`+${cb.fogo} de Fogo (${cb.nome}).`, false);
+    desenhaCena();
     desenhaPainel();
   }
 
@@ -683,9 +710,12 @@
   }
 
   function linhasBau(origem, acao) {
-    const ids = Object.keys(origem).filter((id) => ITENS[id] && origem[id] > 0)
+    const ids = Object.keys(origem).filter((id) => ITENS[id] && origem[id] > 0 && (catBau === 'todas' || ITENS[id].cat === catBau))
       .sort((a, b) => ITENS[a].nome.localeCompare(ITENS[b].nome, 'pt-BR'));
-    if (!ids.length) return `<div class="bau-vazio">${acao === 'guardar' ? 'Mochila vazia.' : 'Baú vazio.'}</div>`;
+    if (!ids.length) {
+      const vazio = catBau !== 'todas' ? 'Nada nesta categoria.' : acao === 'guardar' ? 'Mochila vazia.' : 'Baú vazio.';
+      return `<div class="bau-vazio">${vazio}</div>`;
+    }
     return ids.map((id) => {
       const it = ITENS[id], n = origem[id], um = Math.min(n, passo(id));
       const kg = (it.peso * n).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
@@ -701,16 +731,32 @@
     const [w, h] = ArteAcampamento.caixa.bau;
     const pAt = Inventario.pesoAtual.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
     const pMx = Inventario.pesoMaximo.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+    const moch = Inventario.itens;
+
+    // Abas por categoria (as mesmas do inventário), contando os tipos de item da mochila e do baú
+    const tipos = new Set(Object.keys(moch).concat(Object.keys(bau))
+      .filter((id) => ITENS[id] && ((moch[id] || 0) > 0 || (bau[id] || 0) > 0)));
+    const cont = {};
+    for (const id of tipos) cont[ITENS[id].cat] = (cont[ITENS[id].cat] || 0) + 1;
+    if (catBau !== 'todas' && !cont[catBau]) catBau = 'todas';
+    let abas = `<button class="inv-aba${catBau === 'todas' ? ' sel' : ''}" data-baucat="todas">Todos (${tipos.size})</button>`;
+    for (const c in CATEGORIAS_ITENS) {
+      if (!cont[c]) continue;
+      abas += `<button class="inv-aba${catBau === c ? ' sel' : ''}" data-baucat="${c}">${esc(CATEGORIAS_ITENS[c])} (${cont[c]})</button>`;
+    }
+
     painel.innerHTML =
       `<div class="bp-cab">` +
       `<svg class="bp-arte" viewBox="${-w / 2 - 20} ${-h - 10} ${w + 40} ${h + 50}">${ArteAcampamento.defs()}${ArteAcampamento.desenhar('bau', 1)}</svg>` +
       `<div class="bp-tit"><h2>Baú</h2><div class="bp-nv">${pesoTxt(pesoBau())} guardados</div>` +
-      `<p>Fica sempre no acampamento e vai junto com ele. O que está no baú não pesa na mochila e fica salvo.</p>${msgHtml()}</div>` +
+      `<p>Fica sempre no acampamento e vai junto com ele. O que está no baú não pesa na mochila e fica salvo. ` +
+      `No acampamento, receitas e estações usam o que está no baú e na mochila.</p>${msgHtml()}</div>` +
       `<button class="bp-fechar" title="Fechar">✕</button></div>` +
+      `<div class="bau-area"><div class="inv-abas">${abas}</div>` +
       `<div class="bau-corpo">` +
-      `<div class="bau-col"><h4>Mochila · ${pAt}/${pMx} kg</h4>${linhasBau(Inventario.itens, 'guardar')}</div>` +
+      `<div class="bau-col"><h4>Mochila · ${pAt}/${pMx} kg</h4>${linhasBau(moch, 'guardar')}</div>` +
       `<div class="bau-col"><h4>Baú · ${pesoTxt(pesoBau())}</h4>${linhasBau(bau, 'pegar')}</div>` +
-      `</div>`;
+      `</div></div>`;
   }
 
   function guardarNoBau(id, tudo) {
@@ -803,6 +849,7 @@
       if (b.dataset.dormir) return executarDormir(b.dataset.dormir);
       if (b.dataset.ler) return executarLer(b.dataset.ler);
       if (b.dataset.cofre) return executarArrombarCofre(b.dataset.cofre);
+      if (b.dataset.baucat) { catBau = b.dataset.baucat; return desenhaBau(); }
       if (b.dataset.guardar) return guardarNoBau(b.dataset.guardar, false);
       if (b.dataset.guardartudo) return guardarNoBau(b.dataset.guardartudo, true);
       if (b.dataset.pegar) return pegarDoBau(b.dataset.pegar, false);

@@ -444,7 +444,7 @@
     desenhar();
   }
 
-  // Desmontagem em etapas (0: drenar, 1: desmontar, 2: serrar carcaça) + recolher chassi
+  // Desmontagem em etapas (0: drenar, 1: desmontar, 2: serrar carcaça)
   function drenarVeiculo(uid) {
     const { est } = contextoAtual();
     const area = est.areas[idxArea] || est.areas[0];
@@ -519,20 +519,6 @@
       aviso(`${defC.nome} serrada em Sucata de Metal e Alumínio!`, false);
       return desenhar();
     }
-  }
-
-  function recolherChassi(uid) {
-    const { est } = contextoAtual();
-    const area = est.areas[idxArea] || est.areas[0];
-    const v = area?.veiculos?.find((x) => x.uid === uid);
-    if (!v) return;
-    const info = Inventario.infoVeiculo(v.id);
-    if (!info) return;
-    Inventario.adicionar(v.id, 1);
-    area.veiculos = area.veiculos.filter((x) => x.uid !== uid);
-    aviso(`${info.nome} guardado na aba Veículos para restauração na Bancada!`, false);
-    if (globalThis.Diario) Diario.registrar(`Recolheu chassi "${info.nome}" em ${est.titulo}.`, 'saque');
-    desenhar();
   }
 
   function pegarDoChao(idItem, tudo) {
@@ -666,17 +652,12 @@
             acoesV += `<button class="inv-aba" data-drenar="${v.uid}">0. Drenar Tanque (10 min)</button>`;
           }
           acoesV += `<button class="inv-aba" data-desmontar="${v.uid}">1. Desmontar (${esc(defQ.desmontar.ferramentas.join(' + '))})</button>`;
-          acoesV += `<button class="inv-aba" data-recolher="${v.uid}">Guardar Chassi p/ Bancada</button>`;
         } else if (v.estado === 'carcaca') {
-          const defC = CARCACAS[v.id];
           acoesV += `<button class="inv-aba" data-desmontar="${v.uid}">2. Serrar Carcaça (Serra + Pé de Cabra + Kit)</button>`;
-          acoesV += `<button class="inv-aba" data-recolher="${v.uid}">Guardar Carcaça (${esc(defC.nome)})</button>`;
-        } else {
-          acoesV += `<button class="inv-aba" data-recolher="${v.uid}">Recolher Base de Restauração</button>`;
         }
         veicHtml += `<div class="proc-veic-card">` +
           `<div><b>🚗 ${esc(info ? info.nome : v.id)}</b>` +
-            `<div class="bp-sub">${v.estado === 'destroco' ? 'Destroço pesado (usado para restaurar veículo especial)' : v.estado === 'carcaca' ? 'Carcaça pronta para serrar em sucata ou usar em montagem' : (v.tanqueDrenado ? 'Tanque seco · pronto para desmontar' : 'Ainda há combustível no tanque!')}</div>` +
+            `<div class="bp-sub">${v.estado === 'destroco' ? 'Destroço pesado: não dá para desmontar' : v.estado === 'carcaca' ? 'Carcaça pronta para serrar em sucata' : (v.tanqueDrenado ? 'Tanque seco · pronto para desmontar' : 'Ainda há combustível no tanque!')}</div>` +
           `</div>` +
           `<div class="proc-veic-btns">${acoesV}</div>` +
         `</div>`;
@@ -784,7 +765,6 @@
       if (b.dataset.desbloq) return executarDesbloquear();
       if (b.dataset.drenar) return drenarVeiculo(b.dataset.drenar);
       if (b.dataset.desmontar) return desmontarVeiculo(b.dataset.desmontar);
-      if (b.dataset.recolher) return recolherChassi(b.dataset.recolher);
       if (b.dataset.pegar1) return pegarDoChao(b.dataset.pegar1, false);
       if (b.dataset.pegartodoid) return pegarDoChao(b.dataset.pegartodoid, true);
       if (b.dataset.pegartudo) return pegarTudoChao();

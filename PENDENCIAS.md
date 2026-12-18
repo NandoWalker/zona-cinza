@@ -19,6 +19,11 @@ desgaste, água) e combate por turnos (grade 9x6, PA).
 Salvar/carregar automático (salvar.js, localStorage 'sinal_vostok_save'): salva a cada 3 s se algo mudou e ao fechar;
 ao abrir continua de onde parou (inclusive caminhada e combate em andamento); botão "Novo jogo" no canto superior direito.
 Baú no acampamento (vai junto com o acampamento móvel): guardar/pegar itens; o que está no baú não pesa na mochila e é salvo.
+No acampamento, receitas, construir/melhorar estações, queimar na fogueira, ler e arrombar cofre usam mochila + baú
+(gasta primeiro do baú; ferramentas no baú valem). Mochila cheia: o item criado vai para o baú. Baú tem abas por categoria.
+Ferramentas sem durabilidade (faca, machado, pá, pé de cabra, kit, serra). Durabilidade só em luzes, armas, roupas/armaduras,
+máscaras e veículos.
+Veículo quebrado serve só para desmontar (drenar tanque, desmontar, serrar carcaça); receitas de veículos só pedem peças.
 Cidade visual (cidade.js + dados/cidades.js): com zoom numa cidade/vila aparecem ruas e prédios reais (Overture/OSM) desenhados no mapa;
 clicar num prédio = andar até ele; Procurar abre o prédio onde o jogador está; fora de prédio = Rua. A lista de prédios do painel saiu.
 Onde o dado real tem menos prédios que o necessário, casas são colocadas ao longo das ruas (ferramentas/mapa/gerar_cidades.py).
@@ -31,9 +36,12 @@ Gerador das cidades: ferramentas/mapa/gerar_cidades.py (lê locais.js + parquet 
 ## FALTA FAZER
 (nada pendente da lista)
 
+## O USUÁRIO VAI DECIDIR DEPOIS
+- Esquema de peso (por enquanto fica como está).
+
 ## TESTADO NO NAVEGADOR (18/12/2026)
 - Combate: vencer e recolher espólios (20 de 20 vitórias). Corrigido: inimigo travava atrás de obstáculo na mesma linha; agora contorna.
-- Veículos: fabricar Bicicleta na Bancada (com Bicicleta Quebrada guardada pelo botão "Guardar Chassi p/ Bancada"), usar na viagem
+- Veículos: fabricar Bicicleta na Bancada (só com peças), usar na viagem
   (mais rápida, mais carga, gasta durabilidade); Motocicleta gasta gasolina e sem combustível a rota volta a ser a pé.
 - Procurar: abrir bloqueio, drenar tanque (combustível vai para o chão do local), desmontar e serrar carcaça.
 - Mesa de Leitura: arrombar cofre.

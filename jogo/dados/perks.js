@@ -123,16 +123,6 @@
     holofote:         { bonus: 0.45, durMax: 95 }
   };
 
-  // Durabilidade das ferramentas (usos em desmontagem / arrombamento / escombros)
-  const DADOS_FERRAMENTAS = {
-    faca_silex: 15, faca_metal: 30, faca_ferro: 55, faca_aco: 95,
-    machado_silex: 15, machado_metal: 30, machado_ferro: 55, machado_aco: 95,
-    pa_caseira: 25, pa_sapador: 50, pa_ferro: 60, pa_aco: 100,
-    pe_cabra_ferro: 45, pe_cabra_aco: 90,
-    ferramentas_caseiras: 25, kit_ferro: 55, kit_aco: 100,
-    serra_metal: 45
-  };
-
   // ======================================================================== Perks (Habilidades)
   // raridade: 'ouro' | 'prata' | 'bronze'
   const PERKS = [
@@ -166,7 +156,7 @@
     { id: 'esp_corpo',     nome: 'Combate Corpo a Corpo',          raridade: 'bronze', max: 5, desc: '+9% de dano com armas brancas e desarmado por nível.' },
     { id: 'maratonista',   nome: 'Andarilho',                      raridade: 'bronze', max: 3, desc: '+10% de velocidade de caminhada a pé por nível.' },
     { id: 'metabolismo',   nome: 'Sobrevivente Frugal',            raridade: 'bronze', max: 3, desc: '-8% de gasto de Fome, Água e Cansaço por nível.' },
-    { id: 'econ_armas',    nome: 'Manutenção Cuidadosa',           raridade: 'bronze', max: 3, desc: '25% de chance por nível de não gastar durabilidade de armas, ferramentas e lanternas.' },
+    { id: 'econ_armas',    nome: 'Manutenção Cuidadosa',           raridade: 'bronze', max: 3, desc: '25% de chance por nível de não gastar durabilidade de armas e lanternas.' },
     { id: 'econ_motor',    nome: 'Mecânico de Estrada',            raridade: 'bronze', max: 3, desc: '-10% de consumo de combustível e desgaste de veículos por nível.' }
   ];
 
@@ -174,7 +164,7 @@
   for (const p of PERKS) PERKS_POR_ID[p.id] = p;
 
   Object.assign(globalThis, {
-    DADOS_ARMAS, DADOS_ROUPAS, DADOS_MASCARAS, DADOS_LUZ, DADOS_FERRAMENTAS,
+    DADOS_ARMAS, DADOS_ROUPAS, DADOS_MASCARAS, DADOS_LUZ,
     PERKS, PERKS_POR_ID
   });
 })();
