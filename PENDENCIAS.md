@@ -43,6 +43,11 @@ LOTE DE 18/12 (2ª parte, aprovado pelo usuário: "perfeito, pau"):
   de achar (casa, delegacia), Poção Desintoxicante −25 (farmácia, hospital), radiação dentro de prédio x1,25 (era x1,75),
   dormir tira 2 de radiação por hora.
 - Clique no nome de Chornobyl (e de todos os locais) no mapa agora funciona.
+- Cápsula de Rifle: agora é a 3ª opção da receita "Espoleta / Cápsula" (Bancada nv6) → Munição de Rifle dá para criar.
+- VAZ-2101 passou para a Bancada nv6: a moto monta só a ZAZ; a VAZ só com carro.
+- IMAGENS: o usuário vai gerar no Flow (20 imagens numeradas, veículos + sobrevivente a pé + carretinha, fundo magenta
+  para recortar) e mandar numa pasta. Uso: veículo em uso estacionado no camp, marcador do personagem e dos estacionados
+  no mapa; animações em código. Depois ele topa refazer bancadas, menus, paisagem do camp por região e cidades/construções.
 - BOTÃO DE TESTE: com ?teste=1 no link aparece "🧪 Teste: todos os veículos" (um de cada + 20 L de gasolina e diesel).
   Link: https://nandowalker.github.io/zona-cinza/jogo/?teste=1
 COMBATE REMOVIDO (pedido do usuário: "tire tudo… depois vai ele"). combate.js apagado; Procurar não tem mais emboscada.
@@ -113,8 +118,6 @@ Gerador das cidades: ferramentas/mapa/gerar_cidades.py (lê locais.js + parquet 
 - Carro Elétrico removido (pedido do usuário).
 
 ## PROBLEMA CONHECIDO
-- Cápsula de Rifle não tem fonte (não cai em loot nem tem receita) → Munição de Rifle não dá para criar. Já era assim
-  antes deste lote; não foi mexido (usuário decide).
 - Carne de Mutante só cai em locais da Zona (regra no procurar.js), por isso a análise de dados não a enxerga.
 
 ## NÚMEROS DEFINIDOS PELA IA (usuário pode querer revisar)

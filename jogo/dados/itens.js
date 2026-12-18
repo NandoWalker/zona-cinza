@@ -451,7 +451,7 @@
     'Espingarda de Chumbinho / Mosquete': ['espingarda_chumbinho', 'mosquete'],
     'Escopeta Caseira / Revólver Caseiro': ['escopeta_caseira', 'revolver_caseiro'],
     'Pistola Pepperbox / OTs-33': ['pepperbox', 'ots33'],
-    'Espoleta / Cápsula': ['espoleta', 'capsula'],
+    'Espoleta / Cápsula': ['espoleta', 'capsula', 'capsula_rifle'],
     'Cápsulas Químicas / Espoletas': ['capsula_quimica', 'espoleta'],
     'Banha / Toucinho': ['banha', 'toucinho'],
     'Carne Assada / Peixe Assado': ['carne_assada', 'peixe_assado'],
