@@ -1,6 +1,6 @@
 # PENDÊNCIAS — "Sinal de Vostok"
 
-Atualizado em 18/12/2026. Último commit: 6c9f744 (branch claude/affectionate-hawking-5mvgrh).
+Atualizado em 18/12/2026. Último commit: ver git log (branch claude/affectionate-hawking-5mvgrh).
 Jogo online: https://nandowalker.github.io/zona-cinza/jogo/
 
 ## Regras do usuário (obrigatórias)
@@ -18,13 +18,17 @@ desgaste, água) e combate por turnos (grade 9x6, PA).
 Salvar/carregar automático (salvar.js, localStorage 'sinal_vostok_save'): salva a cada 3 s se algo mudou e ao fechar;
 ao abrir continua de onde parou (inclusive caminhada e combate em andamento); botão "Novo jogo" no canto superior direito.
 Baú no acampamento (vai junto com o acampamento móvel): guardar/pegar itens; o que está no baú não pesa na mochila e é salvo.
+Cidade visual (cidade.js + dados/cidades.js): com zoom numa cidade/vila aparecem ruas e prédios reais (Overture/OSM) desenhados no mapa;
+clicar num prédio = andar até ele; Procurar abre o prédio onde o jogador está; fora de prédio = Rua. A lista de prédios do painel saiu.
+Onde o dado real tem menos prédios que o necessário, casas são colocadas ao longo das ruas (ferramentas/mapa/gerar_cidades.py).
 
 Arquivos: jogo/index.html, status.js, terreno.js, viagem.js, inventario.js, loot.js,
-acampamento.js, personagem.js, diario.js, procurar.js, combate.js, salvar.js,
-dados/tipos.js, unicos.js, itens.js, veiculos.js, bancadas.js, perks.js.
+acampamento.js, personagem.js, diario.js, procurar.js, combate.js, salvar.js, cidade.js,
+dados/tipos.js, unicos.js, itens.js, veiculos.js, bancadas.js, perks.js, cidades.js.
+Gerador das cidades: ferramentas/mapa/gerar_cidades.py (lê locais.js + parquet do Overture).
 
 ## FALTA FAZER
-1. **Cidade visual** — o usuário pediu ruas e prédios clicáveis, com a posição do jogador definindo o lugar. Foi feita uma LISTA de prédios num painel (procurar.js), não uma planta desenhada.
+(nada pendente da lista)
 
 ## NÃO TESTADO NO NAVEGADOR
 - Vencer combate e recolher o loot.

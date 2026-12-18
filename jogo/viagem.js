@@ -94,7 +94,7 @@
   }
 
   // ---------------------------------------------------------------- planejar e confirmar
-  function planejar(lat, lon, nome) {
+  function planejar(lat, lon, nome, op) {
     if (!pronto) return;
     if (!Status.podeAgir()) {
       mostrar(`<div class="erro">${motivoParado()}</div>`);
@@ -106,7 +106,7 @@
     }
     atualizarVelocidades();
     const v = veiculoOperacional();
-    const r = Terreno.rota(pos.lat, pos.lon, lat, lon);
+    const r = Terreno.rota(pos.lat, pos.lon, lat, lon, op);
     previa = { rota: r, nome, lat, lon };
     const meioTxt = v ? `de ${v.nome}` : 'a pé';
 
@@ -229,8 +229,9 @@
     marcaDestino.remove();
     if (nome && globalThis.Diario) Diario.registrar(`Chegou a ${nome}.`, 'viagem');
     const loc = globalThis.Procurar && Procurar.localMaisProximo(pos);
+    const aqui = loc && (Procurar.rotuloAqui ? Procurar.rotuloAqui(pos) : loc.nome);
     mostrar(`<div class="titulo">Chegou${nome ? ': ' + esc(nome) : ''}</div>` +
-      (loc ? `<div class="botoes"><button data-acao="vasculhar">Procurar em ${esc(loc.nome)}</button><button data-acao="cancelar">Fechar</button></div>` : ''));
+      (loc ? `<div class="botoes"><button data-acao="vasculhar">Procurar em ${esc(aqui)}</button><button data-acao="cancelar">Fechar</button></div>` : ''));
     avisoAte = performance.now() + (loc ? 7000 : 3000);
   }
 

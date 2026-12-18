@@ -182,20 +182,36 @@
     return Math.sqrt(dx * dx + dy * dy);
   }
 
-  function rota(latA, lonA, latB, lonB) {
+  // A linha reta entre dois pontos só passa por células transitáveis?
+  function livre(p, q) {
+    const passos = Math.max(2, Math.ceil(Math.hypot(celX(q.lon) - celX(p.lon), celY(q.lat) - celY(p.lat)) * 4));
+    for (let k = 0; k <= passos; k++) {
+      const f = k / passos;
+      const i = celula(p.lat + (q.lat - p.lat) * f, p.lon + (q.lon - p.lon) * f);
+      if (i < 0 || ritmo[i] === Infinity) return false;
+    }
+    return true;
+  }
+
+  // op.fimExato: termina no ponto pedido mesmo que a célula dele seja água (prédio na beira do rio, na cidade).
+  function rota(latA, lonA, latB, lonB, op) {
     const a = margemMaisProxima(celula(latA, lonA), RAIO_MARGEM);
     const bClicado = celula(latB, lonB);
     const b = margemMaisProxima(bClicado, RAIO_MARGEM);
     if (a < 0 || b < 0) return null;
     const cam = buscar(a, b);
     if (!cam) return null;
-    const ajustado = b !== bClicado;
+    const ajustado = b !== bClicado && !(op && op.fimExato);
     const centro = (i) => ({ lat: latDe(((i / T.larg) | 0) + 0.5), lon: lonDe(i % T.larg + 0.5), i });
 
     // Pontos: posição exata de saída, centros das células, destino exato (se não caiu na água).
     const pts = [{ lat: latA, lon: lonA, i: a }];
     for (const i of cam) pts.push(centro(i));
     if (!ajustado) pts.push({ lat: latB, lon: lonB, i: b });
+    // Sem desvio até o centro da primeira e da última célula quando a linha reta não passa por água
+    // (importante dentro das cidades, onde as distâncias são menores que uma célula).
+    if (pts.length > 2 && livre(pts[0], pts[2])) pts.splice(1, 1);
+    if (pts.length > 2 && livre(pts[pts.length - 3], pts[pts.length - 1])) pts.splice(pts.length - 2, 1);
 
     let h = 0, km = 0;
     const saida = [{ lat: pts[0].lat, lon: pts[0].lon, h: 0, km: 0, i: pts[0].i }];

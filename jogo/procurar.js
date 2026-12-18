@@ -101,7 +101,18 @@
     return null;
   }
 
-  function construirEstadoLocal(local, pos) {
+  // Tipos dos prédios de uma cidade: fixos para o local (não mudam com o dia), para a planta do mapa
+  // mostrar os mesmos prédios antes e depois da primeira visita.
+  function tiposPredios(local, t, u) {
+    const rngT = Loot.rngSemente(Loot.hash('vostok-predios:' + local.id));
+    const qtdP = u?.qtdPredios || t.qtdPredios || 5;
+    const pool = t.prediosPool || ['casa_intacta', 'ruinas', 'garagem_oficina'];
+    const tipos = [];
+    for (let i = 0; i < qtdP; i++) tipos.push(pool[(i + Math.floor(rngT() * pool.length)) % pool.length]);
+    return tipos;
+  }
+
+  function construirEstadoLocal(local, pos, simular) {
     if (local) {
       const chave = 'loc:' + local.id;
       const t = TIPOS_LOCAIS[local.tipo];
@@ -109,6 +120,7 @@
       const ehEspecial = !!(u?.especial || t?.especial);
       let est = estadosLocais[chave];
 
+      if (est && simular) return { chave, est, local, tipo: t, unico: u };
       if (est) {
         limparChaoVencido(est);
         if (ehEspecial && diaAtual() - est.ultimoResetDia >= DIAS_RESET_ESPECIAL) {
@@ -160,11 +172,11 @@
         }
 
         // 3. Prédios clicáveis da cidade
-        const qtdP = u?.qtdPredios || t.qtdPredios || 5;
-        const pool = t.prediosPool || ['casa_intacta', 'ruinas', 'garagem_oficina'];
+        const tipos = tiposPredios(local, t, u);
+        const qtdP = tipos.length;
         const contTipo = {};
         for (let i = 0; i < qtdP; i++) {
-          const pid = pool[(i + Math.floor(rng() * pool.length)) % pool.length];
+          const pid = tipos[i];
           const pDef = PREDIOS_CIDADE[pid];
           contTipo[pid] = (contTipo[pid] || 0) + 1;
           const sufixo = qtdP > 5 ? ` #${contTipo[pid]}` : (contTipo[pid] > 1 ? ` #${contTipo[pid]}` : '');
@@ -215,7 +227,7 @@
         chao: {},
         ultimoResetDia: diaAtual()
       };
-      estadosLocais[chave] = est;
+      if (!simular) estadosLocais[chave] = est;
       return { chave, est, local, tipo: t, unico: u };
     }
 
@@ -282,6 +294,27 @@
     if (!Viagem.posicao) return;
     const ctx = contextoAtual();
     if (ctx && ctx.est) adicionarAoChao(ctx.est, idItem, qtd);
+  }
+
+  // Prédios de uma cidade para desenhar no mapa (sem criar o estado do local se ainda não foi visitado).
+  function planta(local) {
+    const est = (estadosLocais['loc:' + local.id]) || construirEstadoLocal(local, null, true).est;
+    return est.areas.map((a) => ({
+      id: a.id, tipo: a.tipoPredio || (a.id === 'marco_unico' ? 'marco' : a.id), nome: a.nome, icone: a.icone,
+      esgotado: !a.infinito && a.buscasFeitas >= a.buscasMax,
+      bloqueado: !!(a.bloqueio && !a.bloqueio.aberto)
+    }));
+  }
+
+  // Nome do prédio (ou rua) onde o personagem está, para o aviso de chegada.
+  function rotuloAqui(pos) {
+    const loc = localMaisProximo(pos);
+    if (!loc) return null;
+    const t = TIPOS_LOCAIS[loc.tipo];
+    if (!t || !t.assentamento || !globalThis.Cidade) return loc.nome;
+    const areas = planta(loc);
+    const i = Cidade.areaEm(loc, areas, pos);
+    return areas[i] ? `${areas[i].nome} · ${loc.nome}` : loc.nome;
   }
 
   function contextoAtual() {
@@ -546,6 +579,8 @@
       chaveAtiva = chave;
       idxArea = 0;
     }
+    const porPosicao = est.assentamento && ctx.local && globalThis.Cidade;
+    if (porPosicao) idxArea = Cidade.areaEm(ctx.local, est.areas, Viagem.posicao);
     if (idxArea >= est.areas.length) idxArea = 0;
     const area = est.areas[idxArea];
 
@@ -697,10 +732,13 @@
         `</div>` +
         `<button class="bp-fechar" data-fechar="1" title="Fechar">✕</button>` +
       `</div>` +
-      `<div class="bp-corpo">` +
-        `<div class="bp-lista">${listaAreas}</div>` +
-        `<div class="bp-det">${detHtml}</div>` +
-      `</div>`;
+      (porPosicao
+        ? `<div class="bp-corpo proc-unica"><div class="bp-det">${detHtml}` +
+          `<div class="proc-dica">Para procurar em outro prédio, ande até ele no mapa (dê zoom na cidade para ver as ruas e os prédios).</div></div></div>`
+        : `<div class="bp-corpo">` +
+          `<div class="bp-lista">${listaAreas}</div>` +
+          `<div class="bp-det">${detHtml}</div>` +
+        `</div>`);
   }
 
   function abrir() {
@@ -724,6 +762,7 @@
     if (!globalThis.algumMenuAberto || !globalThis.algumMenuAberto()) Viagem.pausar(false);
     const b = document.querySelector('#rodape [data-menu="procurar"]');
     if (b) b.classList.remove('ativo');
+    if (globalThis.Cidade) Cidade.redesenhar();
   }
 
   const alternar = () => (aberto ? fechar() : abrir());
@@ -757,7 +796,7 @@
   }
 
   globalThis.Procurar = {
-    iniciar, abrir, fechar, alternar, depositarNoLocalAtual, localMaisProximo,
+    iniciar, abrir, fechar, alternar, depositarNoLocalAtual, localMaisProximo, planta, rotuloAqui,
     get aberto() { return aberto; },
     exportar() { return { estadosLocais: { ...estadosLocais } }; },
     importar(d) {
