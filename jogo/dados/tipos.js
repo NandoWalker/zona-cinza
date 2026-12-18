@@ -259,6 +259,7 @@
         L('parafuso', 0.55, 5, 12),
         L('mola', 0.38, 2, 6),
         L('fita_isolante', 0.52, 3, 9),
+        L('carrinho_construcao', 0.08, 1, 1),
         L('ferramentas_caseiras', 0.22, 1, 1),
         L('pe_cabra_ferro', 0.2, 1, 1),
         L('kit_ferro', 0.14, 1, 1),
@@ -283,7 +284,7 @@
     },
 
     obra_fabrica: {
-      nome: 'Obra / Loja Técnica',
+      nome: 'Loja de Materiais / Obra',
       icone: '🏗️',
       tempoMin: 25,
       perigo: 0.22,
@@ -307,7 +308,7 @@
         L('plastico', 0.42, 3, 8),
         L('lona', 0.28, 1, 3),
         L('barril', 0.12, 1, 1),
-        L('carrinho_construcao', 0.15, 1, 1),
+        L('carrinho_construcao', 0.3, 1, 1),
         L('motor_motosserra', 0.12, 1, 1),
         L('motor_eletrico', 0.1, 1, 1),
         L('pilha', 0.35, 1, 4),
@@ -719,7 +720,7 @@
         L('pedra', 0.9, 8, 23), L('silex', 0.7, 5, 12), L('carvao', 0.55, 5, 12),
         L('enxofre', 0.48, 3, 8), L('salitre', 0.45, 3, 8), L('minerio_titanio', 0.28, 2, 6),
         L('cimento', 0.35, 1, 3), L('pa_ferro', 0.25, 1, 1), L('explosivo_plastico', 0.14, 1, 2),
-        L('diesel', 0.35, 600, 2000)
+        L('diesel', 0.35, 600, 2000), L('carrinho_construcao', 0.3, 1, 1)
       ]
     },
     madeireira: {
@@ -771,7 +772,7 @@
         L('tabaco', 0.32, 2, 5), L('salitre', 0.5, 3, 8), L('herbicida', 0.35, 1, 3),
         L('fermento', 0.35, 1, 3), L('ovo', 0.35, 2, 5), L('leite', 0.22, 1, 2),
         L('queijo', 0.2, 1, 2), L('mel', 0.18, 1, 2), L('corda', 0.45, 2, 6),
-        L('pa_ferro', 0.22, 1, 1), L('barril', 0.18, 1, 1)
+        L('pa_ferro', 0.22, 1, 1), L('barril', 0.18, 1, 1), L('carrinho_construcao', 0.2, 1, 1)
       ]
     },
     colonia_ferias: {

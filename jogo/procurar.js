@@ -101,6 +101,14 @@
     return null;
   }
 
+  // Prédios garantidos por tipo de assentamento (sorteio fixo por local):
+  //   toda vila tem Loja de Materiais / Obra; 1 em 4 vilas tem Delegacia / Posto Militar;
+  //   1 em 2 vilarejos tem Loja de Materiais / Obra ou Farmácia / Clínica.
+  const GARANTIDOS = {
+    vila: [{ tipo: ['obra_fabrica'], chance: 1 }, { tipo: ['delegacia_militar'], chance: 0.25 }],
+    vilarejo: [{ tipo: ['obra_fabrica', 'farmacia_hospital'], chance: 0.5 }]
+  };
+
   // Tipos dos prédios de uma cidade: fixos para o local (não mudam com o dia), para a planta do mapa
   // mostrar os mesmos prédios antes e depois da primeira visita.
   function tiposPredios(local, t, u) {
@@ -109,6 +117,20 @@
     const pool = t.prediosPool || ['casa_intacta', 'ruinas', 'garagem_oficina'];
     const tipos = [];
     for (let i = 0; i < qtdP; i++) tipos.push(pool[(i + Math.floor(rngT() * pool.length)) % pool.length]);
+    const fixos = new Set();
+    for (const g of GARANTIDOS[local.tipo] || []) {
+      const sorte = rngT(), qual = rngT();
+      if (sorte >= g.chance) continue;
+      const tipo = g.tipo[Math.floor(qual * g.tipo.length)];
+      if (tipos.includes(tipo)) { fixos.add(tipo); continue; }
+      // troca o tipo mais repetido (casas, em geral), sem mexer no que já foi garantido
+      const cont = {};
+      for (const x of tipos) if (!fixos.has(x)) cont[x] = (cont[x] || 0) + 1;
+      const trocar = Object.keys(cont).sort((a, b) => cont[b] - cont[a] || (a === 'casa_intacta' ? -1 : b === 'casa_intacta' ? 1 : 0))[0];
+      if (!trocar) continue;
+      tipos[tipos.lastIndexOf(trocar)] = tipo;
+      fixos.add(tipo);
+    }
     return tipos;
   }
 

@@ -39,6 +39,10 @@ Capacidade: base 25 kg + mochila (Saco +10, Simples +20, Turista +35, Expediçã
 caminhões +4000 a +15000 e mais lentos que carro na estrada).
 Peso e loot rebalanceados: materiais comuns mais leves e em maior quantidade; itens grandes (motor, bateria, pneu, barril,
 turbina, cofres, bigorna, soldador) continuam pesados e raros.
+Prédios das cidades (procurar.js GARANTIDOS, sorteio fixo por local): toda vila tem "Loja de Materiais / Obra"
+(antigo "Obra / Loja Técnica"); 1 em 4 vilas tem Delegacia / Posto Militar (187 no mapa); 1 em 2 vilarejos tem
+Loja de Materiais ou Farmácia (174). Carrinho de Construção: Loja de Materiais 30%, Pedreira 30% (a escavação do jogo),
+Fazenda 20%, Garagem 8%, Lixão 18%. Cidades já visitadas num save continuam com os prédios antigos.
 Depois disso, pedido do usuário: peso de TODOS os itens -35% (ex.: Motor a Gasolina 58,5 kg, Motor a Diesel 162,5 kg, Bateria 9,75 kg). Prédio maior na cidade = mais buscas
 (área do contorno: até 80 m² 1 busca; 80–200 2; 200–600 3; 600–2000 4; acima de 2000 5).
 Ferramentas sem durabilidade (faca, machado, pá, pé de cabra, kit, serra). Durabilidade só em luzes, armas, roupas/armaduras,
