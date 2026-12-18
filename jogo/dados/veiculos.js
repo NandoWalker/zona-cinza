@@ -21,11 +21,11 @@
   // ---------------------------------------------------------------- veículos montados (receitas da Bancada)
   const VEICULOS = {
     bicicleta: {
-      nome: 'Bicicleta', carga: 40, comb: null, mlKm: 0, durMax: 450,
+      nome: 'Bicicleta', carga: 80, comb: null, mlKm: 0, durMax: 450,
       vel: { agua: 0, estrada: 14, campo: 9, floresta: 5, pantano: 2 }
     },
     bicicleta_carrinho: {
-      nome: 'Bicicleta com Carrinho', carga: 85, comb: null, mlKm: 0, durMax: 500,
+      nome: 'Bicicleta com Carrinho', carga: 150, comb: null, mlKm: 0, durMax: 500,
       vel: { agua: 0, estrada: 12, campo: 8, floresta: 4.5, pantano: 1.8 }
     },
     jangada: {
@@ -33,7 +33,7 @@
       vel: { agua: 9, estrada: 4.5, campo: 3.5, floresta: 2.5, pantano: 2.5 }
     },
     carrinho_motorizado: {
-      nome: 'Carrinho Motorizado', carga: 140, comb: 'gasolina', mlKm: 35, durMax: 600,
+      nome: 'Carrinho Motorizado', carga: 150, comb: 'gasolina', mlKm: 35, durMax: 600,
       vel: { agua: 0, estrada: 26, campo: 16, floresta: 9, pantano: 3 }
     },
     barco_motor: {
@@ -41,7 +41,7 @@
       vel: { agua: 28, estrada: 4.5, campo: 3.5, floresta: 2.5, pantano: 4 }
     },
     motocicleta: {
-      nome: 'Motocicleta', carga: 250, comb: 'gasolina', mlKm: 60, durMax: 850,
+      nome: 'Motocicleta', carga: 150, comb: 'gasolina', mlKm: 60, durMax: 850,
       vel: { agua: 0, estrada: 48, campo: 28, floresta: 14, pantano: 4 }
     },
     zaz968: {
@@ -70,23 +70,23 @@
     },
     gaz66: {
       nome: 'Caminhão GAZ-66', carga: 4000, comb: 'diesel', mlKm: 240, durMax: 1900,
-      vel: { agua: 0, estrada: 56, campo: 42, floresta: 24, pantano: 12 }
+      vel: { agua: 0, estrada: 50, campo: 42, floresta: 24, pantano: 12 }
     },
     zil130: {
       nome: 'Caminhão ZIL-130', carga: 6500, comb: 'diesel', mlKm: 290, durMax: 2000,
-      vel: { agua: 0, estrada: 60, campo: 34, floresta: 16, pantano: 7 }
+      vel: { agua: 0, estrada: 50, campo: 34, floresta: 16, pantano: 7 }
     },
     bav485: {
       nome: 'Caminhão Anfíbio BAV-485', carga: 5500, comb: 'diesel', mlKm: 320, durMax: 2100,
-      vel: { agua: 16, estrada: 52, campo: 38, floresta: 20, pantano: 15 }
+      vel: { agua: 16, estrada: 45, campo: 38, floresta: 20, pantano: 15 }
     },
     kamaz: {
       nome: 'Caminhão KamAZ', carga: 11000, comb: 'diesel', mlKm: 350, durMax: 2400,
-      vel: { agua: 0, estrada: 66, campo: 38, floresta: 18, pantano: 8 }
+      vel: { agua: 0, estrada: 52, campo: 38, floresta: 18, pantano: 8 }
     },
     kraz255: {
       nome: 'Caminhão KrAZ-255', carga: 15000, comb: 'diesel', mlKm: 420, durMax: 2600,
-      vel: { agua: 0, estrada: 58, campo: 44, floresta: 26, pantano: 14 }
+      vel: { agua: 0, estrada: 48, campo: 44, floresta: 26, pantano: 14 }
     },
     mi8: {
       nome: 'Helicóptero Mi-8', carga: 9000, comb: 'diesel', mlKm: 650, durMax: 3000,

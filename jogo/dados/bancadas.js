@@ -78,7 +78,6 @@
         N(C(30, 480, 'Peças Básicas x9 + Parafusos x10 + Molas x3 + Peças de Borracha x1 + Tábuas x10 + Pregos x20 + Sucata de Metal x100 + Kit de Ferramentas'),
           R('Pá Caseira', 'Ferramenta de escavação: limpa escombros e cava recursos.', 'Chapa de Metal x2 + Tábua x2 + Pregos/Fita x3'),
           R('Motor a Gasolina', 'Peça de carro: obrigatório para carros a gasolina e para o Gerador.', 'Motor a Gasolina Quebrado x1 + Peças Automotivas x10 + Parafusos x8 + Óleo de Máquina x300 + Peças Complexas x2 + Kit de Ferramentas'),
-          R('Estufa', 'Construção agrícola: planta alimentos em grande quantidade (constrói a Estufa no acampamento).', 'Tábuas/Troncos x40 + Lona/Plástico x20 + Tijolos x50 + Terra/Salitre x20 + Pregos x50 + Pá + Machado'),
           R('Uniforme Blindado', 'Armadura militar média: proteção contra tiros, garras e radiação moderada.', 'Tecido x15 + Chapas de Metal x8 + Couro Fervido x8 + Linha x20 + Fita Isolante x5'),
           R('Pistola Caseira Aprimorada', 'Arma curta artesanal: mais impacto com munição fácil de repor.', 'Cano de Ferro x1 + Tábua x1 + Alumínio x2 + Mola x1 + Parafuso x2 + Fita Isolante x3'),
           R('Rifle Caseiro', 'Fuzil artesanal: tiro preciso de longe que perfura armaduras simples.', 'Canos de Ferro x2 + Tábuas x2 + Alumínio x3 + Fita/Cola x5 + Parafuso x1 + Mola x1 + Eletricidade x1 + Kit de Ferramentas'),
@@ -397,7 +396,7 @@
     // ======================================================================== Estufa
     estufa: {
       nome: 'Estufa', inicial: 0,
-      info: 'Planta alimentos em grande quantidade. É construída pela receita "Estufa" da Bancada de Trabalho.',
+      info: 'Planta alimentos em grande quantidade.',
       niveis: [
         N(C(null, null, '', { requer: 'Receita "Estufa" da Bancada de Trabalho (nível 5)' }),
           R('Batata', 'Colheita agrícola (rende 16): purê, panquecas, sopas e aguardente.', 'Batata x2 + Água Limpa x6 + Salitre x2 + Pá'),

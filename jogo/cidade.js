@@ -3,6 +3,7 @@
 //     reais (dados/cidades.js). Cada prédio desenhado é um prédio do Procurar, com ícone, nome e situação.
 //   * Clicar num prédio leva o personagem até ele; clicar na rua leva até aquele ponto.
 //   * Cidade.areaEm(local, areas, pos) diz em qual prédio o personagem está (ou na rua).
+//   * Cidade.tamanhos(local, areas) dá a área (m²) do contorno de cada prédio: prédio maior = mais buscas.
 // Os prédios do Procurar (procurar.js) recebem os contornos assim: o Setor Central (cidades únicas) e os tipos
 // maiores (fábrica, escola, clínica...) ficam com os prédios maiores; casas e ruínas com os menores.
 (function () {
@@ -94,6 +95,20 @@
       if (d < menor) { menor = d; melhor = area; }
     }
     return melhor ? areas.indexOf(melhor) : iRua;
+  }
+
+  // Área do contorno em m² (fórmula do laço).
+  function areaM2(xy) {
+    let s = 0;
+    for (let i = 0, j = xy.length - 1; i < xy.length; j = i++) s += xy[j][0] * xy[i][1] - xy[i][0] * xy[j][1];
+    return Math.abs(s) / 2;
+  }
+
+  // Tamanho (m²) do prédio da planta ligado a cada área do Procurar: Map área -> m².
+  function tamanhos(local, areas) {
+    const m = new Map();
+    for (const { area, predio } of ligar(local, areas)) m.set(area, areaM2(predio.xy));
+    return m;
   }
 
   // ---------------------------------------------------------------- desenho
@@ -207,7 +222,7 @@
   }
 
   globalThis.Cidade = {
-    ZOOM_CIDADE, iniciar, areaEm, geometria,
+    ZOOM_CIDADE, iniciar, areaEm, geometria, tamanhos,
     redesenhar() { atualizar(true); }
   };
 })();

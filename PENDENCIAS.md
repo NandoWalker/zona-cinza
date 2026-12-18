@@ -15,12 +15,25 @@ Mapa + viagem (A*), tempo, status (Vida/Fome/Água/Cansaço/Radiação), invent�
 acampamento com 11 estações funcionando, loot (prédios, biomas, 34 tipos, 18 únicos),
 Personagem (nível/XP/equipamentos/perks), Diário, Procurar (cidades, luz, radiação, bloqueios,
 desmontagem de veículos), Mesa de Leitura (livros e cofres), veículos na viagem (combustível,
-desgaste, água) e combate por turnos (grade 9x6, PA).
+desgaste, água).
+COMBATE REMOVIDO (pedido do usuário: "tire tudo… depois vai ele"). combate.js apagado; Procurar não tem mais emboscada.
+Armas, munição, armaduras e perks continuam no jogo.
 Salvar/carregar automático (salvar.js, localStorage 'sinal_vostok_save'): salva a cada 3 s se algo mudou e ao fechar;
-ao abrir continua de onde parou (inclusive caminhada e combate em andamento); botão "Novo jogo" no canto superior direito.
-Baú no acampamento (vai junto com o acampamento móvel): guardar/pegar itens; o que está no baú não pesa na mochila e é salvo.
-No acampamento, receitas, construir/melhorar estações, queimar na fogueira, ler e arrombar cofre usam mochila + baú
-(gasta primeiro do baú; ferramentas no baú valem). Mochila cheia: o item criado vai para o baú. Baú tem abas por categoria.
+ao abrir continua de onde parou (inclusive caminhada em andamento); botão "Novo jogo" no canto superior direito.
+BAÚ REMOVIDO (pedido do usuário). Save antigo: o que estava no baú vai para a mochila ao carregar.
+Acampamento usa só a mochila. Mochila cheia: não deixa criar.
+Estações SEM NÍVEL (já vêm prontas, todas as receitas liberadas; tem o item = pode criar): Bancada de Trabalho, Forno de Fundição,
+Curtume, Laboratório de Química, Alambique, Estufa, Cozinha. Aparência = a do último nível (usuário vai rever a aparência no final).
+Gerador, Fogueira, Local de Descanso e Mesa de Leitura continuam com nível.
+Inventário: abas de categoria fixas, aparecem mesmo vazias (com contagem 0).
+Luz: não é obrigatória para vasculhar. Dentro de construção (qualquer prédio, mesmo claro) a luz equipada aumenta a chance
+de achar itens e gasta durabilidade; ao ar livre (rua, biomas, locais abertos) não muda nada.
+Capacidade: base 25 kg + mochila (Saco +10, Simples +20, Turista +35, Expedição +50) + veículo em uso
+(Bicicleta +80, Bicicleta com Carrinho +150, Carrinho Motorizado +150, Motocicleta +150 e mais rápida, carros +500 a +2100,
+caminhões +4000 a +15000 e mais lentos que carro na estrada).
+Peso e loot rebalanceados: materiais comuns mais leves e em maior quantidade; itens grandes (motor, bateria, pneu, barril,
+turbina, cofres, bigorna, soldador) continuam pesados e raros. Prédio maior na cidade = mais buscas
+(área do contorno: até 80 m² 1 busca; 80–200 2; 200–600 3; 600–2000 4; acima de 2000 5).
 Ferramentas sem durabilidade (faca, machado, pá, pé de cabra, kit, serra). Durabilidade só em luzes, armas, roupas/armaduras,
 máscaras e veículos.
 Veículo quebrado serve só para desmontar (drenar tanque, desmontar, serrar carcaça); receitas de veículos só pedem peças.
@@ -29,7 +42,7 @@ clicar num prédio = andar até ele; Procurar abre o prédio onde o jogador est�
 Onde o dado real tem menos prédios que o necessário, casas são colocadas ao longo das ruas (ferramentas/mapa/gerar_cidades.py).
 
 Arquivos: jogo/index.html, status.js, terreno.js, viagem.js, inventario.js, loot.js,
-acampamento.js, personagem.js, diario.js, procurar.js, combate.js, salvar.js, cidade.js,
+acampamento.js, personagem.js, diario.js, procurar.js, salvar.js, cidade.js,
 dados/tipos.js, unicos.js, itens.js, veiculos.js, bancadas.js, perks.js, cidades.js.
 Gerador das cidades: ferramentas/mapa/gerar_cidades.py (lê locais.js + parquet do Overture).
 
@@ -37,16 +50,20 @@ Gerador das cidades: ferramentas/mapa/gerar_cidades.py (lê locais.js + parquet 
 (nada pendente da lista)
 
 ## O USUÁRIO VAI DECIDIR DEPOIS
-- Esquema de peso (por enquanto fica como está).
+- Combate (volta depois).
+- Aparência das estações (rever tudo no final).
 
 ## TESTADO NO NAVEGADOR (18/12/2026)
-- Combate: vencer e recolher espólios (20 de 20 vitórias). Corrigido: inimigo travava atrás de obstáculo na mesma linha; agora contorna.
+- Lote de 18/12 (sem combate, sem baú, estações sem nível, abas fixas, luz, capacidade, peso/loot, buscas por tamanho):
+  jogo abre sem erros; abas vazias continuam visíveis; capacidade com mochilas e veículos confere; vasculhar prédio sem luz
+  funciona e mostra aviso; com Tocha +5% dentro do prédio; na rua a luz não muda; receita do último nível do Curtume criada
+  só com os itens; save antigo com baú passa os itens para a mochila.
 - Veículos: fabricar Bicicleta na Bancada (só com peças), usar na viagem
   (mais rápida, mais carga, gasta durabilidade); Motocicleta gasta gasolina e sem combustível a rota volta a ser a pé.
 - Procurar: abrir bloqueio, drenar tanque (combustível vai para o chão do local), desmontar e serrar carcaça.
 - Mesa de Leitura: arrombar cofre.
 - Nível 10: escolha de perk, novo ponto no nível 11, tudo salvo ao recarregar.
-- HUD do acampamento e título do combate: corretos.
+- HUD do acampamento: correto.
 - Carro Elétrico removido (pedido do usuário).
 
 ## PROBLEMA CONHECIDO
@@ -54,8 +71,9 @@ Gerador das cidades: ferramentas/mapa/gerar_cidades.py (lê locais.js + parquet 
 
 ## NÚMEROS DEFINIDOS PELA IA (usuário pode querer revisar)
 Chances/quantidades de loot, dados das armas/armaduras/máscaras/luzes (dados/perks.js),
-inimigos (combate.js), perks, velocidades/consumo dos veículos (dados/veiculos.js),
-custos e tempos que estavam vazios em dados/bancadas.js.
+perks, velocidades/consumo dos veículos (dados/veiculos.js), custos e tempos que estavam vazios em dados/bancadas.js.
+Rebalanceamento de 18/12: pesos novos dos itens comuns (dados/itens.js), quantidade x1,5 dos materiais comuns no loot
+(dados/tipos.js e dados/unicos.js), faixas de m² das buscas por prédio, velocidade na estrada dos caminhões (45–52 km/h).
 
 ## Dicas técnicas
 - Scripts simples sem módulos; tudo em globalThis.

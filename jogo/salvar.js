@@ -8,7 +8,7 @@
 
   const CHAVE = 'sinal_vostok_save';
   const VERSAO = 1;
-  const MODULOS = ['Tempo', 'Status', 'Inventario', 'Personagem', 'Acampamento', 'Diario', 'Procurar', 'Viagem', 'Combate'];
+  const MODULOS = ['Tempo', 'Status', 'Inventario', 'Personagem', 'Acampamento', 'Diario', 'Procurar', 'Viagem'];
 
   let sujo = false, bloqueado = false;
 
@@ -45,7 +45,7 @@
     }
   }
 
-  // A ordem importa: tempo e status antes de quem depende deles; viagem e combate por último.
+  // A ordem importa: tempo e status antes de quem depende deles; viagem por último.
   function carregar() {
     const d = lerSalvo();
     if (!d) return false;

@@ -156,10 +156,9 @@
     body.acampado #painel, body.inv-aberto #painel, body.modal-aberto #painel { display: none; }
     body.acampado #novo-jogo, body.inv-aberto #novo-jogo, body.modal-aberto #novo-jogo { display: none; }
 
-    /* Modais compartilhados (Personagem, Diário, Procurar, Combate) */
-    #personagem, #diario, #procurar, #combate { position: absolute; left: 0; right: 0; top: 0; bottom: 64px; z-index: 760; }
-    #combate { z-index: 860; }
-    #personagem[hidden], #diario[hidden], #procurar[hidden], #combate[hidden] { display: none; }
+    /* Modais compartilhados (Personagem, Diário, Procurar) */
+    #personagem, #diario, #procurar { position: absolute; left: 0; right: 0; top: 0; bottom: 64px; z-index: 760; }
+    #personagem[hidden], #diario[hidden], #procurar[hidden] { display: none; }
     .modal-fundo { position: absolute; inset: 0; background: rgba(8, 8, 6, .76); }
     .modal-painel {
       position: absolute; left: 50%; top: calc(50% + 18px); transform: translate(-50%, -50%);
@@ -168,7 +167,7 @@
       background: #181713; border: 1px solid #5a5440; box-shadow: 0 10px 40px rgba(0,0,0,.78);
       font: 400 14px/1.4 "Courier Prime", "Courier New", monospace; color: #ded2aa;
     }
-    #proc-painel, #cb-painel { grid-template-rows: auto 1fr; width: min(1040px, 96vw); }
+    #proc-painel { grid-template-rows: auto 1fr; width: min(1040px, 96vw); }
 
     /* Personagem e Perks */
     .pers-corpo { overflow-y: auto; padding: 14px 16px; min-height: 0; }
@@ -247,31 +246,6 @@
     .proc-chip.alta { border-color: #5b6e47; }
     .proc-chip.rara { border-color: #6a5a30; color: #f4e7b5; }
 
-    /* Combate por Turnos */
-    .cb-corpo { display: grid; grid-template-columns: 1fr 310px; min-height: 0; overflow: hidden; }
-    .cb-palco { display: grid; grid-template-rows: 1fr 125px; padding: 12px; gap: 10px; min-height: 0; }
-    .cb-grade {
-      display: grid; grid-template-columns: repeat(9, 1fr); grid-template-rows: repeat(6, 1fr);
-      gap: 4px; background: #11100d; border: 1px solid #4a4536; padding: 6px; min-height: 0;
-    }
-    .cb-cel {
-      position: relative; background: #1b1a15; border: 1px solid #2e2b22; cursor: pointer;
-      display: grid; place-items: center; padding: 0; color: #ded2aa; font: 700 12px "Courier Prime", monospace;
-    }
-    .cb-cel.fuga { border-left: 2px dashed #5f9fb5; }
-    .cb-cel.mov { background: #212b1c; border-color: #7d9c64; }
-    .cb-cel.alvo { background: #331e19; border-color: #e07a5f; box-shadow: inset 0 0 8px rgba(224,122,95,.35); }
-    .cb-ent { display: flex; flex-direction: column; align-items: center; line-height: 1.05; width: 100%; }
-    .cb-ent span { font-size: 20px; }
-    .cb-ent small { font-size: 10px; color: #eee3bd; }
-    .cb-pv { width: 76%; height: 4px; background: #12110f; border: 1px solid #4a4536; margin: 1px 0; }
-    .cb-pv i { display: block; height: 100%; background: #c0533f; }
-    .cb-obs { font-size: 19px; opacity: .82; }
-    .cb-log { overflow-y: auto; background: #12110f; border: 1px solid #3a362c; padding: 8px 10px; font-size: 12px; color: #b5ab8c; }
-    .cb-lat { border-left: 1px solid #3a362c; padding: 12px 14px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-    .cb-acoes, .cb-subacoes { display: flex; flex-wrap: wrap; gap: 5px; }
-    .cb-rodape-btns { margin-top: auto; display: grid; gap: 6px; }
-
     /* Inventário */
     #inventario { position: absolute; left: 0; right: 0; top: 0; bottom: 64px; z-index: 750; }
     #inventario[hidden] { display: none; }
@@ -306,6 +280,7 @@
     }
     .inv-aba:hover { color: #eee3bd; background: #2c2a23; }
     .inv-aba.sel { background: #5a4a24; color: #f4e7b5; border-color: #a08a4a; }
+    .inv-aba.vazia:not(.sel) { opacity: .55; }
     .inv-item {
       display: grid; grid-template-columns: 1fr auto 74px; align-items: center; gap: 10px;
       width: 100%; text-align: left; padding: 7px 14px; cursor: pointer;
@@ -447,26 +422,13 @@
     }
     .bp-corpo.proc-unica { grid-template-columns: 1fr; }
     .proc-dica { margin-top: 14px; padding-top: 8px; border-top: 1px dotted #3a362c; color: #9e9478; font-size: 12px; }
-    .bau-area { display: grid; grid-template-rows: auto 1fr; min-height: 0; }
-    .bau-corpo { display: grid; grid-template-columns: 1fr 1fr; min-height: 0; }
-    .bau-col { overflow-y: auto; padding: 8px 14px 12px; }
-    .bau-col + .bau-col { border-left: 1px solid #3a362c; }
-    .bau-col h4 { position: sticky; top: -8px; margin: -8px -14px 6px; padding: 10px 14px 8px; background: #181713; border-bottom: 1px solid #3a362c; color: #d9b56a; font-size: 13px; text-transform: uppercase; letter-spacing: .5px; }
-    .bau-linha { display: grid; grid-template-columns: 1fr auto auto auto; align-items: center; gap: 8px; padding: 5px 0; border-bottom: 1px dotted #3a362c; }
-    .bau-qtd { text-align: right; font-weight: 700; color: #b6c49a; white-space: nowrap; }
-    .bau-qtd small { display: block; font-weight: 400; color: #8a8270; font-size: 11px; }
-    .bau-linha button { cursor: pointer; padding: 4px 8px; font: 700 12px "Courier Prime", monospace; background: #2c2a23; color: #eee3bd; border: 1px solid #6a6350; white-space: nowrap; }
-    .bau-linha button:hover { background: #5a4a24; border-color: #a08a4a; }
-    .bau-vazio { color: #8a8270; padding: 8px 0; }
     .ac-opcoes .bp-acao, .ac-grade-dormir .bp-acao { margin-top: 0; }
     .ac-grade-dormir { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
     .ac-escolhas { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
     @media (max-width: 720px) {
       .bp-cab { grid-template-columns: 1fr 40px; }
       .bp-arte { display: none; }
-      .bp-corpo, .pers-grade, .cb-corpo { grid-template-columns: 1fr; }
-      .bau-corpo { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
-      .bau-col + .bau-col { border-left: none; border-top: 1px solid #3a362c; }
+      .bp-corpo, .pers-grade { grid-template-columns: 1fr; }
       .bp-corpo { grid-template-rows: 38% 62%; }
       .bp-corpo.proc-unica { grid-template-rows: 1fr; }
       .bp-lista { border-right: none; border-bottom: 1px solid #3a362c; }
@@ -494,7 +456,6 @@
   <div id="personagem" hidden></div>
   <div id="diario" hidden></div>
   <div id="procurar" hidden></div>
-  <div id="combate" hidden></div>
   <nav id="rodape">
     <button data-menu="personagem"><svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="4"/><path d="M4 21c0-4.5 3.6-7.5 8-7.5s8 3 8 7.5"/></svg>Personagem</button>
     <button data-menu="diario"><svg viewBox="0 0 24 24"><path d="M5 3.5h12a2 2 0 0 1 2 2V21H7a2 2 0 0 1-2-2z"/><path d="M5 18.5a2 2 0 0 1 2-2h12M9 7.5h6M9 11h6"/></svg>Diário</button>
@@ -523,7 +484,6 @@
   <script src="dados/bancadas.js"></script>
   <script src="acampamento/arte.js"></script>
   <script src="acampamento.js"></script>
-  <script src="combate.js"></script>
   <script src="procurar.js"></script>
   <script src="cidade.js"></script>
   <script src="salvar.js"></script>
@@ -701,7 +661,6 @@
     };
 
     globalThis.algumMenuAberto = function () {
-      if (globalThis.Combate && Combate.aberto) return true;
       return Object.values(MENUS).some((getM) => getM() && getM().aberto);
     };
 
@@ -714,7 +673,6 @@
     Inventario.iniciar();
     Personagem.iniciar();
     Acampamento.iniciar();
-    Combate.iniciarModulo();
     Procurar.iniciar();
     Cidade.iniciar({ mapa, ponto, pxPorGrauLat: PX_GRAU_Y });
 
@@ -728,7 +686,6 @@
       const btn = document.querySelector(`#rodape [data-menu="${nomeMenu}"]`);
       if (btn) {
         btn.addEventListener('click', () => {
-          if (globalThis.Combate && Combate.aberto) return;
           const m = getM();
           if (m) m.alternar();
         });

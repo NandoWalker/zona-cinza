@@ -2,7 +2,7 @@
 //   - Em cidades/vilas/aldeias: gera Rua + prédios clicáveis fixos por semente do local
 //   - Em locais de estrutura única (posto, hospital, usina, riacho...): abre direto o local
 //   - Em mapa aberto: coleta de recursos do bioma atual (floresta, campo, pântano, estrada, água)
-//   - Luz e escuridão ("Muito escuro" sem luz em interiores ou à noite; gasta 1 uso da luz por busca)
+//   - Luz: dentro de construção, a luz equipada aumenta a chance de achar itens (gasta 1 uso por busca)
 //   - Radiação por hora (maior em cidades grandes e Zona; +75% mais rápida dentro dos prédios)
 //   - Bloqueios por ferramenta (mostra a recompensa antes de abrir)
 //   - Desmontagem em etapas de veículos quebrados (0: drenar tanque, 1: desmontar, 2: serrar carcaça)
@@ -112,6 +112,11 @@
     return tipos;
   }
 
+  // Buscas de um prédio pela área do contorno (m²).
+  function buscasPorTamanho(m2) {
+    return m2 < 80 ? 1 : m2 < 200 ? 2 : m2 < 600 ? 3 : m2 < 2000 ? 4 : 5;
+  }
+
   function construirEstadoLocal(local, pos, simular) {
     if (local) {
       const chave = 'loc:' + local.id;
@@ -195,6 +200,12 @@
             veiculos: criarVeiculosSeed(pDef.veiculos, rng, `p${i}`),
             bloqueio: criarBloqueioSeed(pDef.bloqueios, pDef.loot, rng)
           });
+        }
+
+        // Prédio maior = mais buscas (área do contorno na planta da cidade).
+        if (globalThis.Cidade) {
+          const tam = Cidade.tamanhos(local, areas);
+          for (const a of areas) if (a.tipoPredio && tam.has(a)) a.buscasMax = buscasPorTamanho(tam.get(a));
         }
       } else {
         // Local de estrutura única (posto, hospital, base militar, usina, riacho, fazenda...)
@@ -329,8 +340,10 @@
     return area.aberto ? base : Math.round(base * 1.75);
   }
 
-  function precisaDeLuz(area) {
-    return !area.aberto || ehNoite();
+  // Dentro de construção (prédio, posto, base...): a luz equipada aumenta a chance de achar itens.
+  // Rua, mapa aberto e locais a céu aberto não contam.
+  function ehConstrucao(est, area) {
+    return !est.bioma && area.id !== 'rua' && !area.aberto;
   }
 
   // Verifica se o jogador possui a ferramenta ou consumível exigido por um bloqueio
@@ -358,11 +371,8 @@
     if (!Status.podeAgir()) return aviso('Sem energia ou vida suficiente para vasculhar. Descanse ou alimente-se.', true);
     if (!area.infinito && area.buscasFeitas >= area.buscasMax) return aviso('Este local já foi completamente vasculhado.', true);
 
-    const exigeLuz = precisaDeLuz(area);
+    const dentro = ehConstrucao(est, area);
     const luzId = Personagem.equipados.iluminacao;
-    if (exigeLuz && !luzId) {
-      return aviso('Muito escuro! Equipe uma Tocha, Vela ou Lanterna para vasculhar.', true);
-    }
 
     const min = area.tempoMin || 20;
     const horas = min / 60;
@@ -370,24 +380,13 @@
     Status.gastar('vasculhar', horas);
     const radGanho = Status.adicionarRadiacao(radiacaoHoraArea(est, area) * horas);
 
-    if (luzId && (exigeLuz || !area.aberto)) {
+    if (luzId && dentro) {
       Personagem.gastarDurabilidade(luzId, 1);
     }
 
     area.buscasFeitas++;
 
-    // Chance de encontro hostil conforme o perigo do local
-    if (globalThis.Combate && area.perigo > 0 && Math.random() < area.perigo * 0.55) {
-      const pool = area.inimigos && area.inimigos.length ? area.inimigos : ['saqueador'];
-      const inimigoId = pool[Math.floor(Math.random() * pool.length)];
-      if (globalThis.Diario) Diario.registrar(`Emboscada ao vasculhar ${area.nome} (${est.titulo})!`, 'combate');
-      fechar();
-      const localComb = area.nome.includes(est.titulo) ? area.nome : `${area.nome} — ${est.titulo}`;
-      Combate.iniciar(inimigoId, { localNome: localComb });
-      return;
-    }
-
-    const multChance = Math.max(0.25, 1 + Personagem.bonusBusca());
+    const multChance = Math.max(0.25, 1 + Personagem.bonusBusca(dentro));
     let multQtd = est.bioma ? Personagem.multColetaNatureza() : 1;
     // Vara de pesca melhora captura de peixe em rios/lagos
     const tabelaAjustada = area.loot.map((l) => {
@@ -573,9 +572,9 @@
     const radH = radiacaoHoraArea(est, area);
     const protPct = Math.round(Personagem.protecaoRadiacao() * 100);
     const radLiqH = Math.round(radH * (1 - Personagem.protecaoRadiacao()) * 10) / 10;
-    const exigeLuz = precisaDeLuz(area);
+    const dentro = ehConstrucao(est, area);
     const luzId = Personagem.equipados.iluminacao;
-    const bonusPct = Math.round(Personagem.bonusBusca() * 100);
+    const bonusPct = Math.round(Personagem.bonusBusca(dentro) * 100);
     const esgotado = !area.infinito && area.buscasFeitas >= area.buscasMax;
 
     // Lista esquerda: prédios clicáveis da cidade (ou estrutura atual)
@@ -594,16 +593,16 @@
       `</button>`;
     }
 
-    // Luz rápida se estiver escuro e o jogador tiver lanterna/tocha na mochila desarmada
+    // Dentro de construção sem luz equipada: atalho para equipar uma luz da mochila (aumenta a chance)
     let alertaLuz = '';
-    if (exigeLuz && !luzId) {
+    if (dentro && !luzId) {
       const luzesMochila = Object.keys(DADOS_LUZ).filter((id) => Inventario.qtd(id) > 0);
-      let btnsLuz = luzesMochila.map((id) =>
+      const btnsLuz = luzesMochila.map((id) =>
         `<button class="inv-aba" data-eqluz="${id}">Equipar ${esc(ITENS[id].nome)} (+${Math.round(DADOS_LUZ[id].bonus * 100)}%)</button>`
       ).join('');
       alertaLuz = `<div class="proc-alerta escuro">` +
-        `<b>Muito escuro!</b> ${area.aberto ? 'Está de noite.' : 'Interior sem iluminação.'} É obrigatório equipar luz.` +
-        (btnsLuz ? `<div class="proc-luz-btns">${btnsLuz}</div>` : '<div class="bp-sub">Crie uma Tocha na Bancada de Trabalho (nível 1).</div>') +
+        `<b>Sem luz.</b> Dentro de construção, uma luz equipada aumenta a chance de achar itens.` +
+        (btnsLuz ? `<div class="proc-luz-btns">${btnsLuz}</div>` : '<div class="bp-sub">Crie uma Tocha na Bancada de Trabalho.</div>') +
       `</div>`;
     }
 
@@ -671,16 +670,16 @@
     for (const l of ordenado) {
       const it = ITENS[l.item];
       if (!it) continue;
-      const chEf = Math.min(98, Math.max(1, Math.round(l.chance * Math.max(0.25, 1 + Personagem.bonusBusca()) * 100)));
+      const chEf = Math.min(98, Math.max(1, Math.round(l.chance * Math.max(0.25, 1 + Personagem.bonusBusca(dentro)) * 100)));
       const cor = chEf >= 55 ? 'alta' : chEf >= 25 ? 'media' : 'rara';
       previaHtml += `<span class="proc-chip ${cor}" title="Chance estimada: ${chEf}%">${esc(it.nome)} <em>${chEf}%</em></span>`;
     }
     previaHtml += '</div>';
 
-    const podeVasculhar = !esgotado && (!exigeLuz || !!luzId) && Status.podeAgir();
-    const luzTxt = luzId && ITENS[luzId]
-      ? `${ITENS[luzId].nome} (+${Math.round(DADOS_LUZ[luzId].bonus * 100)}%, ${Personagem.durAtual(luzId)} usos)`
-      : (area.aberto && !ehNoite() ? 'Luz do dia (0%)' : 'Sem luz equipada');
+    const podeVasculhar = !esgotado && Status.podeAgir();
+    const luzTxt = !dentro ? 'Ao ar livre: a luz não muda a chance'
+      : luzId && ITENS[luzId] ? `${ITENS[luzId].nome} (+${Math.round(DADOS_LUZ[luzId].bonus * 100)}%, ${Personagem.durAtual(luzId)} usos)`
+      : 'Sem luz equipada (0%)';
 
     const detHtml =
       `<h3>${area.icone} ${esc(area.nome)}</h3>` +
@@ -689,7 +688,6 @@
         `<div><span>Iluminação ativa</span><b>${esc(luzTxt)}</b></div>` +
         `<div><span>Eficiência de Busca</span><b style="color:${bonusPct < 0 ? '#e07a5f' : '#b6c49a'}">${bonusPct >= 0 ? '+' + bonusPct : bonusPct}%</b></div>` +
         `<div><span>Radiação do local</span><b style="color:${radLiqH > 0 ? '#e3c75e' : '#9e9478'}">${radH > 0 ? `${radLiqH}/h líquida (bruta ${radH}/h · prot. -${protPct}%)` : '0 rad/h (seguro)'}</b></div>` +
-        `<div><span>Risco de Encontro</span><b>${area.perigo >= 0.35 ? 'Alto' : area.perigo >= 0.2 ? 'Moderado' : 'Baixo'}</b></div>` +
       `</div>` +
       alertaLuz +
       `<button class="bp-acao" data-vasculhar="1"${podeVasculhar ? '' : ' disabled'}>` +

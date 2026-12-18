@@ -452,8 +452,6 @@
       contCat[c] = (contCat[c] || 0) + 1;
     }
     const contVeic = Object.keys(garagem).length;
-    if (catAtiva === 'veiculos' && !contVeic) catAtiva = 'todas';
-    else if (catAtiva !== 'todas' && catAtiva !== 'veiculos' && !contCat[catAtiva]) catAtiva = 'todas';
 
     const ehAbaVeic = catAtiva === 'veiculos';
     const ids = ehAbaVeic
@@ -470,17 +468,15 @@
       (veiculoAtivo && VEICULOS[veiculoAtivo] ? ` · Veículo: ${esc(VEICULOS[veiculoAtivo].nome)} (+${VEICULOS[veiculoAtivo].carga} kg)` : '');
 
     let abas = `<button class="inv-aba${catAtiva === 'todas' ? ' sel' : ''}" data-cat="todas">Todos (${totalTipos})</button>`;
+    // Abas fixas: aparecem sempre, mesmo sem item na categoria
     for (const c in CATEGORIAS_ITENS) {
-      if (!contCat[c]) continue;
-      abas += `<button class="inv-aba${catAtiva === c ? ' sel' : ''}" data-cat="${c}">${esc(CATEGORIAS_ITENS[c])} (${contCat[c]})</button>`;
+      abas += `<button class="inv-aba${catAtiva === c ? ' sel' : ''}${contCat[c] ? '' : ' vazia'}" data-cat="${c}">${esc(CATEGORIAS_ITENS[c])} (${contCat[c] || 0})</button>`;
     }
-    if (contVeic) {
-      abas += `<button class="inv-aba${ehAbaVeic ? ' sel' : ''}" data-cat="veiculos">Veículos (${contVeic})</button>`;
-    }
+    abas += `<button class="inv-aba${ehAbaVeic ? ' sel' : ''}${contVeic ? '' : ' vazia'}" data-cat="veiculos">Veículos (${contVeic})</button>`;
 
     let listaHtml = '';
     if (!ids.length) {
-      listaHtml = '<div class="inv-vazio">Mochila vazia.</div>';
+      listaHtml = `<div class="inv-vazio">${catAtiva === 'todas' ? 'Mochila vazia.' : ehAbaVeic ? 'Nenhum veículo.' : 'Nada nesta categoria.'}</div>`;
     } else if (ehAbaVeic) {
       for (const vid of ids) {
         const v = infoVeiculo(vid);

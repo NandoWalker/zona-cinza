@@ -223,9 +223,10 @@
     return perkKg + descansoKg;
   }
 
-  function bonusBusca() {
+  // comLuz: a luz só soma dentro de construções (o Procurar informa)
+  function bonusBusca(comLuz = true) {
     validarEquipados();
-    const luz = equipados.iluminacao && DADOS_LUZ[equipados.iluminacao] ? DADOS_LUZ[equipados.iluminacao].bonus : 0;
+    const luz = comLuz && equipados.iluminacao && DADOS_LUZ[equipados.iluminacao] ? DADOS_LUZ[equipados.iluminacao].bonus : 0;
     const perk = nivelPerk('saqueador') * 0.10 + (nivelPerk('sortudo') ? 0.08 : 0);
     const bd = globalThis.Acampamento ? Acampamento.bomDescanso : 0;
     const desc = bd * 0.10;
