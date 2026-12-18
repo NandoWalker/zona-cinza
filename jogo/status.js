@@ -160,6 +160,13 @@
     get buffComida() { return buffAtivo(); },
     doencaRadiacao, gastar, alterar, adicionarRadiacao, ativarBuffComida,
     horasAteParar, podeAgir,
-    ouvir(f) { ouvintes.push(f); }
+    ouvir(f) { ouvintes.push(f); },
+    exportar() { return { valores: { ...valores }, buffComida }; },
+    importar(d) {
+      if (!d) return;
+      for (const k in valores) if (d.valores && Number.isFinite(d.valores[k])) valores[k] = d.valores[k];
+      buffComida = d.buffComida || null;
+      notificar();
+    }
   };
 })();

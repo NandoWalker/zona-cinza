@@ -471,6 +471,21 @@
     get pontosPerk() { return pontosPerk; },
     get equipados() { validarEquipados(); return { ...equipados }; },
     get perks() { return { ...perks }; },
-    get aberto() { return aberto; }
+    get aberto() { return aberto; },
+    exportar() {
+      return { nivel, xp, pontosPerk, opcoesPerk: opcoesPerk.slice(), perks: { ...perks }, equipados: { ...equipados }, durabilidade: { ...durabilidade } };
+    },
+    importar(d) {
+      if (!d) return;
+      const repor = (alvo, novo) => { for (const k in alvo) delete alvo[k]; Object.assign(alvo, novo || {}); };
+      nivel = Number(d.nivel) || 1;
+      xp = Number(d.xp) || 0;
+      pontosPerk = Number(d.pontosPerk) || 0;
+      opcoesPerk = Array.isArray(d.opcoesPerk) ? d.opcoesPerk.slice() : [];
+      repor(perks, d.perks);
+      for (const k in equipados) equipados[k] = d.equipados && k in d.equipados ? d.equipados[k] : null;
+      repor(durabilidade, d.durabilidade);
+      notificar();
+    }
   };
 })();

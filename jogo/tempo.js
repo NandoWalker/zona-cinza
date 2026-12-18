@@ -37,6 +37,12 @@
     SEGUNDOS_POR_HORA,
     get minutos() { return minutos; },
     avancar, texto, duracao,
-    ouvir(f) { ouvintes.push(f); }
+    ouvir(f) { ouvintes.push(f); },
+    exportar() { return { minutos }; },
+    importar(d) {
+      if (!d || !Number.isFinite(d.minutos)) return;
+      minutos = d.minutos;
+      for (const f of ouvintes) f(minutos);
+    }
   };
 })();

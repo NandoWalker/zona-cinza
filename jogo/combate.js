@@ -707,6 +707,17 @@
     iniciarModulo,
     iniciar,
     fechar,
-    get aberto() { return aberto; }
+    get aberto() { return aberto; },
+    exportar() { return aberto && b ? { b } : null; },
+    importar(d) {
+      if (!d || !d.b || !Array.isArray(d.b.inimigos)) return;
+      b = d.b;
+      if (globalThis.fecharMenus) globalThis.fecharMenus('combate');
+      Viagem.pausar(true);
+      aberto = true;
+      raiz.hidden = false;
+      document.body.classList.add('modal-aberto');
+      desenhar();
+    }
   };
 })();

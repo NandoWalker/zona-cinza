@@ -72,6 +72,12 @@
       background: rgba(29, 28, 24, .94); border: 1px solid #4a4536; color: #eee3bd;
       font: 700 18px/1 "Courier Prime", "Courier New", monospace; padding: 8px 16px; letter-spacing: .5px;
     }
+    #novo-jogo {
+      position: absolute; top: 12px; right: 56px; z-index: 800; cursor: pointer;
+      background: rgba(29, 28, 24, .94); border: 1px solid #4a4536; color: #b5ab8c;
+      font: 700 13px/1 "Courier Prime", "Courier New", monospace; padding: 9px 12px;
+    }
+    #novo-jogo:hover { color: #eee3bd; border-color: #6a6350; }
     #painel {
       position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%); z-index: 800;
       background: rgba(29, 28, 24, .96); border: 1px solid #4a4536; color: #ded2aa; box-shadow: 0 4px 18px rgba(0,0,0,.6);
@@ -148,6 +154,7 @@
       font: 700 11px/16px "Courier Prime", monospace; text-align: center;
     }
     body.acampado #painel, body.inv-aberto #painel, body.modal-aberto #painel { display: none; }
+    body.acampado #novo-jogo, body.inv-aberto #novo-jogo, body.modal-aberto #novo-jogo { display: none; }
 
     /* Modais compartilhados (Personagem, Diário, Procurar, Combate) */
     #personagem, #diario, #procurar, #combate { position: absolute; left: 0; right: 0; top: 0; bottom: 64px; z-index: 760; }
@@ -437,6 +444,7 @@
   <div id="vinheta"></div>
   <div id="carregando">Carregando mapa…</div>
   <div id="relogio"></div>
+  <button id="novo-jogo" title="Apaga o jogo salvo e recomeça">Novo jogo</button>
   <div id="status">
     <div class="barra" data-b="vida"><span class="nome">Vida</span><span class="trilho"><span class="cheio"></span></span><span class="valor"></span></div>
     <div class="barra" data-b="fome"><span class="nome">Fome</span><span class="trilho"><span class="cheio"></span></span><span class="valor"></span></div>
@@ -481,6 +489,7 @@
   <script src="acampamento.js"></script>
   <script src="combate.js"></script>
   <script src="procurar.js"></script>
+  <script src="salvar.js"></script>
   <script>
   {
     // Projeção da imagem (jogo/mapa/projecao.json, gerada por gerar_mapa_ilustrado.py).
@@ -673,6 +682,7 @@
 
     Personagem.ouvir(() => mostraStatus(Status.valores));
     Inventario.ouvir(() => mostraStatus(Status.valores));
+    Salvar.iniciar();
     mostraStatus(Status.valores);
 
     for (const [nomeMenu, getM] of Object.entries(MENUS)) {

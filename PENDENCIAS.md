@@ -15,15 +15,16 @@ acampamento com 11 estações funcionando, loot (prédios, biomas, 34 tipos, 18 
 Personagem (nível/XP/equipamentos/perks), Diário, Procurar (cidades, luz, radiação, bloqueios,
 desmontagem de veículos), Mesa de Leitura (livros e cofres), veículos na viagem (combustível,
 desgaste, água) e combate por turnos (grade 9x6, PA).
+Salvar/carregar automático (salvar.js, localStorage 'sinal_vostok_save'): salva a cada 3 s se algo mudou e ao fechar;
+ao abrir continua de onde parou (inclusive caminhada e combate em andamento); botão "Novo jogo" no canto superior direito.
 
 Arquivos: jogo/index.html, status.js, terreno.js, viagem.js, inventario.js, loot.js,
-acampamento.js, personagem.js, diario.js, procurar.js, combate.js,
+acampamento.js, personagem.js, diario.js, procurar.js, combate.js, salvar.js,
 dados/tipos.js, unicos.js, itens.js, veiculos.js, bancadas.js, perks.js.
 
 ## FALTA FAZER
-1. **Salvar/carregar o jogo** — nada é salvo; recarregar a página perde tudo (só as notas do Diário ficam em localStorage).
-2. **Baú/depósito no acampamento** — o usuário disse "o que fica no acampamento é salvo". Não existe; hoje só dá para largar no chão do local (some em 30 dias).
-3. **Cidade visual** — o usuário pediu ruas e prédios clicáveis, com a posição do jogador definindo o lugar. Foi feita uma LISTA de prédios num painel (procurar.js), não uma planta desenhada.
+1. **Baú/depósito no acampamento** — o usuário disse "o que fica no acampamento é salvo". Não existe; hoje só dá para largar no chão do local (some em 30 dias).
+2. **Cidade visual** — o usuário pediu ruas e prédios clicáveis, com a posição do jogador definindo o lugar. Foi feita uma LISTA de prédios num painel (procurar.js), não uma planta desenhada.
 
 ## NÃO TESTADO NO NAVEGADOR
 - Vencer combate e recolher o loot.

@@ -257,6 +257,28 @@
     iniciar, planejar, atualizarVelocidades, veiculoOperacional,
     pausar(v) { pausado = !!v; },
     get posicao() { return pos && { ...pos }; },
-    get andando() { return !!viagem; }
+    get andando() { return !!viagem; },
+    exportar() { return { pos: pos && { ...pos }, viagem: viagem && { ...viagem } }; },
+    importar(d) {
+      if (!d || !d.pos || !Number.isFinite(d.pos.lat) || !Number.isFinite(d.pos.lon)) return;
+      pos = { lat: d.pos.lat, lon: d.pos.lon };
+      marcador.setLatLng(ponto(pos.lat, pos.lon));
+      mapa.setView(ponto(pos.lat, pos.lon), mapa.getZoom(), { animate: false });
+      previa = null;
+      linhaPrevia.setLatLngs([]);
+      const v = d.viagem;
+      if (v && v.rota && Array.isArray(v.rota.pontos) && v.rota.pontos.length && Number.isFinite(v.h)) {
+        viagem = { rota: v.rota, nome: v.nome || null, h: v.h, kmAnt: Number(v.kmAnt) || 0 };
+        const p = posicaoEm(v.rota, v.h);
+        linhaViagem.setLatLngs([ponto(pos.lat, pos.lon)].concat(v.rota.pontos.slice(p.k + 1).map((q) => ponto(q.lat, q.lon))));
+        const fim = v.rota.pontos[v.rota.pontos.length - 1];
+        marcaDestino.setLatLng(ponto(fim.lat, fim.lon)).addTo(mapa);
+        painelViagem(v.rota.km - p.km, v.rota.horas - v.h);
+      } else {
+        viagem = null;
+        linhaViagem.setLatLngs([]);
+        marcaDestino.remove();
+      }
+    }
   };
 })();

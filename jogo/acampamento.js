@@ -735,6 +735,15 @@
     iniciar, abrir, fechar, alternar,
     niveis, recursos,
     get bomDescanso() { return Tempo.minutos < bomDescansoAte ? bomDescansoNivel : 0; },
-    get aberto() { return aberto; }
+    get aberto() { return aberto; },
+    exportar() { return { niveis: { ...niveis }, recursos: { ...recursos }, bomDescansoAte, bomDescansoNivel }; },
+    importar(d) {
+      if (!d) return;
+      for (const id in niveis) if (d.niveis && Number.isFinite(d.niveis[id])) niveis[id] = Math.max(0, Math.min(max(id), d.niveis[id]));
+      for (const k in recursos) if (d.recursos && Number.isFinite(d.recursos[k])) recursos[k] = d.recursos[k];
+      bomDescansoAte = Number(d.bomDescansoAte) || 0;
+      bomDescansoNivel = Number(d.bomDescansoNivel) || 0;
+      if (aberto) { desenhaCena(); atualizaHudRecursos(); }
+    }
   };
 })();

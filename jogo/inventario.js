@@ -679,6 +679,18 @@
     get veiculoAtivo() { return veiculoAtivo; },
     get aberto() { return aberto; },
     get itens() { return { ...bolsa }; },
-    get veiculos() { return { ...garagem }; }
+    get veiculos() { return { ...garagem }; },
+    exportar() {
+      return { bolsa: { ...bolsa }, garagem: { ...garagem }, durVeiculos: { ...durVeiculos }, mochila, veiculoAtivo, combAcum };
+    },
+    importar(d) {
+      if (!d) return;
+      const repor = (alvo, novo) => { for (const k in alvo) delete alvo[k]; Object.assign(alvo, novo || {}); };
+      repor(bolsa, d.bolsa); repor(garagem, d.garagem); repor(durVeiculos, d.durVeiculos);
+      mochila = d.mochila || null;
+      veiculoAtivo = d.veiculoAtivo || null;
+      combAcum = Number(d.combAcum) || 0;
+      notificar();
+    }
   };
 })();

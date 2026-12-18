@@ -127,6 +127,13 @@
   globalThis.Diario = {
     iniciar, abrir, fechar, alternar, registrar,
     get aberto() { return aberto; },
-    get registros() { return registros.slice(); }
+    get registros() { return registros.slice(); },
+    exportar() { return { registros: registros.slice() }; },
+    importar(d) {
+      if (!d || !Array.isArray(d.registros)) return;
+      registros.length = 0;
+      registros.push(...d.registros.slice(0, MAX_REGISTROS));
+      if (aberto) desenhar();
+    }
   };
 })();

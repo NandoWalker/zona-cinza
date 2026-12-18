@@ -758,6 +758,12 @@
 
   globalThis.Procurar = {
     iniciar, abrir, fechar, alternar, depositarNoLocalAtual, localMaisProximo,
-    get aberto() { return aberto; }
+    get aberto() { return aberto; },
+    exportar() { return { estadosLocais: { ...estadosLocais } }; },
+    importar(d) {
+      if (!d || !d.estadosLocais) return;
+      for (const k in estadosLocais) delete estadosLocais[k];
+      Object.assign(estadosLocais, d.estadosLocais);
+    }
   };
 })();
