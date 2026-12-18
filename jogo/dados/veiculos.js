@@ -192,18 +192,87 @@
   };
 
   // ---------------------------------------------------------------- desmontar as próprias peças
+  // Peças que se desmontam/serram em materiais (Inventário: item na mochila; Procurar: item no chão do local).
+  // acao: texto do botão; tempo em minutos; sai: S(item, mín, máx, chance?)
   const DESMONTAR_PECAS = {
     pecas_bicicleta: {
+      acao: 'Serrar', tempo: 10,
       ferramentas: [SERRA],
       sai: [S('sucata_metal', 3, 6), S('parafuso', 1, 2, 0.6)]
     },
     pecas_moto: {
+      acao: 'Serrar', tempo: 10,
       ferramentas: [SERRA],
       sai: [S('aluminio', 1, 2), S('sucata_metal', 6, 12), S('arame', 1, 2, 0.65), S('parafuso', 1, 3, 0.6), S('pecas_borracha', 1, 1, 0.45)]
     },
     pecas_automotivas: {
+      acao: 'Serrar', tempo: 10,
       ferramentas: [SERRA],
       sai: [S('aluminio', 1, 3), S('sucata_metal', 10, 18), S('arame', 1, 3, 0.7), S('parafuso', 1, 4, 0.65), S('pecas_borracha', 1, 2, 0.5)]
+    },
+
+    // Itens quebrados
+    motor_gasolina_quebrado: {
+      acao: 'Desmontar', tempo: 30, ferramentas: [KIT],
+      sai: [S('pecas_automotivas', 3, 5), S('sucata_metal', 8, 14), S('aluminio', 1, 3), S('parafuso', 2, 5), S('vela_ignicao', 1, 2, 0.5)]
+    },
+    motor_diesel_quebrado: {
+      acao: 'Desmontar', tempo: 45, ferramentas: [KIT],
+      sai: [S('pecas_automotivas', 6, 10), S('sucata_metal', 15, 25), S('aluminio', 2, 4), S('parafuso', 4, 8), S('mangueira', 1, 2)]
+    },
+    bateria_carro_quebrada: {
+      acao: 'Desmontar', tempo: 15, ferramentas: [KIT],
+      sai: [S('sucata_chumbo', 3, 5), S('plastico', 1, 2), S('acido_sulfurico', 1, 1, 0.4)]
+    },
+    mosin_quebrado: {
+      acao: 'Desmontar', tempo: 10, ferramentas: [KIT],
+      sai: [S('pecas_arma', 2, 4), S('sucata_metal', 2, 4)]
+    },
+
+    // Peças de uso específico (só servem para veículos, gerador, estações...)
+    bateria_carro: {
+      acao: 'Desmontar', tempo: 15, ferramentas: [KIT],
+      sai: [S('sucata_chumbo', 3, 5), S('plastico', 1, 2), S('acido_sulfurico', 1, 2), S('cabos_eletricos', 1, 2)]
+    },
+    motor_gasolina: {
+      acao: 'Desmontar', tempo: 30, ferramentas: [KIT],
+      sai: [S('pecas_automotivas', 5, 8), S('pecas_complexas', 1, 2), S('sucata_metal', 8, 14), S('aluminio', 1, 3), S('parafuso', 3, 6), S('vela_ignicao', 1, 4)]
+    },
+    motor_diesel: {
+      acao: 'Desmontar', tempo: 45, ferramentas: [KIT],
+      sai: [S('pecas_automotivas', 8, 12), S('pecas_complexas', 1, 3), S('sucata_metal', 15, 25), S('aluminio', 2, 4), S('parafuso', 4, 8), S('mangueira', 1, 2)]
+    },
+    motor_eletrico: {
+      acao: 'Desmontar', tempo: 20, ferramentas: [KIT],
+      sai: [S('cobre', 1, 2), S('cabos_eletricos', 2, 4), S('sucata_metal', 2, 4), S('parafuso', 1, 2)]
+    },
+    motor_eletrico_grande: {
+      acao: 'Desmontar', tempo: 30, ferramentas: [KIT],
+      sai: [S('cobre', 2, 4), S('cabos_eletricos', 4, 8), S('sucata_metal', 5, 10), S('parafuso', 2, 4), S('pecas_complexas', 1, 1, 0.5)]
+    },
+    motor_motosserra: {
+      acao: 'Desmontar', tempo: 15, ferramentas: [KIT],
+      sai: [S('pecas_basicas', 1, 2), S('sucata_metal', 2, 4), S('sucata_aluminio', 1, 2), S('parafuso', 1, 2)]
+    },
+    turbina: {
+      acao: 'Desmontar', tempo: 45, ferramentas: [KIT],
+      sai: [S('pecas_aviacao', 3, 6), S('aluminio', 4, 8), S('sucata_aluminio', 6, 12), S('liga_titanio', 1, 2, 0.4)]
+    },
+    bateria_nuclear: {
+      acao: 'Desmontar', tempo: 30, ferramentas: [KIT],
+      sai: [S('sucata_chumbo', 4, 8), S('pecas_avancadas', 1, 2), S('cabos_eletricos', 2, 4)]
+    },
+    pneu: {
+      acao: 'Desmontar', tempo: 10, ferramentas: [KIT],
+      sai: [S('pecas_borracha', 3, 5), S('arame', 1, 2)]
+    },
+    tanque_moto: {
+      acao: 'Desmontar', tempo: 10, ferramentas: [KIT],
+      sai: [S('sucata_metal', 3, 6), S('mangueira', 1, 1, 0.5)]
+    },
+    carrinho_construcao: {
+      acao: 'Desmontar', tempo: 15, ferramentas: [KIT],
+      sai: [S('sucata_metal', 4, 8), S('cano_ferro', 1, 2), S('pecas_borracha', 1, 2), S('parafuso', 1, 3)]
     }
   };
 

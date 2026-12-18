@@ -561,6 +561,17 @@
     }
   }
 
+  // Desmonta no local uma peça que está no chão (motor, bateria...): os materiais ficam no chão
+  function desmontarDoChao(idItem) {
+    const { est } = contextoAtual();
+    const area = est.areas[idxArea] || est.areas[0];
+    const r = Inventario.desmontarPeca(idItem, true);
+    if (r.erro) { aviso(r.erro, true); return desenhar(); }
+    Status.adicionarRadiacao(radiacaoHoraArea(est, area) * (DESMONTAR_PECAS[idItem].tempo / 60));
+    aviso(r.texto, false);
+    desenhar();
+  }
+
   function pegarDoChao(idItem, tudo) {
     const { est } = contextoAtual();
     const reg = est.chao[idItem];
@@ -668,6 +679,7 @@
           `<div class="proc-chao-btns">` +
             `<button class="inv-aba" data-pegar1="${id}">Pegar</button>` +
             (q > 1 ? `<button class="inv-aba" data-pegartodoid="${id}">Tudo</button>` : '') +
+            (DESMONTAR_PECAS[id] ? `<button class="inv-aba" data-desmontarpeca="${id}" title="${esc(`${DESMONTAR_PECAS[id].ferramentas.join(' + ')} · ${DESMONTAR_PECAS[id].tempo} min · Sai: ${Inventario.textoDesmontar(DESMONTAR_PECAS[id])}`)}">${DESMONTAR_PECAS[id].acao}</button>` : '') +
           `</div>` +
         `</div>`;
       }
@@ -798,6 +810,7 @@
       if (b.dataset.pegar1) return pegarDoChao(b.dataset.pegar1, false);
       if (b.dataset.pegartodoid) return pegarDoChao(b.dataset.pegartodoid, true);
       if (b.dataset.pegartudo) return pegarTudoChao();
+      if (b.dataset.desmontarpeca) return desmontarDoChao(b.dataset.desmontarpeca);
     });
 
     document.addEventListener('keydown', (e) => {

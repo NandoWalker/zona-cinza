@@ -298,25 +298,49 @@
     }
   }
 
-  function serrarPeca(idPeca) {
+  // Texto do que sai ao desmontar/serrar uma peça (DESMONTAR_PECAS)
+  function textoDesmontar(def) {
+    return def.sai.map((s) => `${ITENS[s.item].nome} ${s.min === s.max ? s.min : `${s.min}–${s.max}`}` +
+      (s.chance !== undefined ? ` (${Math.round(s.chance * 100)}%)` : '')).join(' · ');
+  }
+
+  // Desmonta/serra 1 unidade de uma peça (DESMONTAR_PECAS).
+  //   doChao = false: peça da mochila; os materiais vão para a mochila (o que não couber fica no chão do local).
+  //   doChao = true:  peça no chão do local (Procurar); os materiais ficam no chão, como no veículo.
+  function desmontarPeca(idPeca, doChao) {
     const def = globalThis.DESMONTAR_PECAS && DESMONTAR_PECAS[idPeca];
-    if (!def || !bolsa[idPeca]) return;
-    if (!globalThis.Personagem || !Personagem.encontrarFerramenta('Serra')) {
-      return aviso('Exige Serra de Metal na mochila para serrar peças.');
-    }
-    remover(idPeca, 1);
-    Personagem.usarFerramenta('Serra', 1);
-    if (globalThis.Tempo) Tempo.avancar(10);
+    if (!def) return { erro: 'Este item não pode ser desmontado.' };
+    const faltam = def.ferramentas.filter((f) => !globalThis.Personagem || !Personagem.encontrarFerramenta(f));
+    if (faltam.length) return { erro: `Exige ferramenta na mochila: ${faltam.join(' + ')}.` };
+    if (globalThis.Status && !Status.podeAgir()) return { erro: 'Sem energia suficiente: descanse ou alimente-se antes.' };
+    if (doChao) {
+      if (!globalThis.Procurar || Procurar.tirarDoChao(idPeca, 1) < 1) return { erro: 'O item não está mais no local.' };
+    } else if (remover(idPeca, 1) < 1) return { erro: 'O item não está na mochila.' };
+
+    if (globalThis.Tempo) Tempo.avancar(def.tempo);
+    if (globalThis.Status) Status.gastar('trabalhar', def.tempo / 60);
     const ganhos = [];
+    let noChao = 0;
     for (const s of def.sai) {
       if (s.chance !== undefined && Math.random() > s.chance) continue;
       const q = s.min + Math.floor(Math.random() * (s.max - s.min + 1));
-      if (q > 0) {
-        adicionar(s.item, q, { forcar: true });
-        ganhos.push(`${ITENS[s.item].nome} x${q}`);
-      }
+      if (q <= 0) continue;
+      const naMochila = doChao ? 0 : adicionar(s.item, q);
+      if (q - naMochila > 0 && globalThis.Procurar) { Procurar.depositarNoLocalAtual(s.item, q - naMochila); noChao++; }
+      ganhos.push(`${ITENS[s.item].nome} x${q}`);
     }
-    aviso(`Serrou ${ITENS[idPeca].nome}: ${ganhos.join(', ')}.`);
+    notificar();
+    const verbo = def.acao === 'Serrar' ? 'Serrou' : 'Desmontou';
+    return {
+      ok: true,
+      texto: `${verbo} ${ITENS[idPeca].nome} (${def.tempo} min): ${ganhos.join(', ')}.` +
+        (!doChao && noChao ? ' Sem espaço na mochila: parte ficou no chão do local.' : '')
+    };
+  }
+
+  function serrarPeca(idPeca) {
+    const r = desmontarPeca(idPeca, false);
+    aviso(r.erro || r.texto);
   }
 
   function equiparMochila(id) {
@@ -563,7 +587,9 @@
         detHtml += `<button class="bp-acao" data-eqpers="${sel}">${eq ? 'Desequipar' : 'Equipar no Personagem'}</button>`;
       }
       if (globalThis.DESMONTAR_PECAS && DESMONTAR_PECAS[sel]) {
-        detHtml += `<button class="inv-btn-sec" data-serrarpeca="${sel}">Serrar Peça em Metais (Serra de Metal)</button>`;
+        const dd = DESMONTAR_PECAS[sel];
+        detHtml += `<button class="inv-btn-sec" data-serrarpeca="${sel}">${dd.acao} 1 (${esc(dd.ferramentas.join(' + '))} · ${dd.tempo} min)</button>` +
+          `<div class="bp-sub">Sai: ${esc(textoDesmontar(dd))}</div>`;
       }
       const loteLargar = it.un === 'ml' ? Math.min(n, 500) : it.un === 'g' ? Math.min(n, 100) : 1;
       detHtml += `<div class="inv-largar">` +
@@ -673,7 +699,7 @@
     PESO_BASE, BONUS_MOCHILA, EFEITOS_USO,
     iniciar, abrir, fechar, alternar,
     qtd, adicionar, remover, podeAdicionar, resolverId, resolverVeiculoId, infoVeiculo,
-    equiparMochila, equiparVeiculo, durVeiculoAtual, gastarVeiculoKm,
+    equiparMochila, equiparVeiculo, durVeiculoAtual, gastarVeiculoKm, desmontarPeca, textoDesmontar,
     ouvir(f) { ouvintes.push(f); },
     get pesoAtual() { return pesoAtual(); },
     get pesoMaximo() { return pesoMaximo(); },

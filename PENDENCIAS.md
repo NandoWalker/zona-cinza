@@ -43,6 +43,11 @@ Prédios das cidades (procurar.js GARANTIDOS, sorteio fixo por local): toda vila
 (antigo "Obra / Loja Técnica"); 1 em 4 vilas tem Delegacia / Posto Militar (187 no mapa); 1 em 2 vilarejos tem
 Loja de Materiais ou Farmácia (174). Carrinho de Construção: Loja de Materiais 30%, Pedreira 30% (a escavação do jogo),
 Fazenda 20%, Garagem 8%, Lixão 18%. Cidades já visitadas num save continuam com os prédios antigos.
+DESMONTAR PEÇAS (dados/veiculos.js DESMONTAR_PECAS): itens quebrados (motores a gasolina/diesel, bateria, Mosin) e peças
+de uso específico (Bateria de Carro, Motor a Gasolina, Motor a Diesel, Motor Elétrico e Grande, Motor de Motosserra,
+Turbina, Bateria Nuclear, Pneu, Tanque de Moto, Carrinho de Construção) têm botão "Desmontar" (Kit de Ferramentas).
+No Procurar (item no chão): materiais ficam no chão. No Inventário: vão para a mochila (o que não couber fica no chão).
+Peças Automotivas/Moto/Bicicleta continuam com "Serrar" (Serra de Metal), agora também no chão. Materiais e tempos: IA.
 Depois disso, pedido do usuário: peso de TODOS os itens -35% (ex.: Motor a Gasolina 58,5 kg, Motor a Diesel 162,5 kg, Bateria 9,75 kg). Prédio maior na cidade = mais buscas
 (área do contorno: até 80 m² 1 busca; 80–200 2; 200–600 3; 600–2000 4; acima de 2000 5).
 Ferramentas sem durabilidade (faca, machado, pá, pé de cabra, kit, serra). Durabilidade só em luzes, armas, roupas/armaduras,
