@@ -6,17 +6,18 @@
 //   Status.alterar({ vida, radiacao.. }) -> altera barras diretamente
 //   Status.adicionarRadiacao(qtd, op)    -> aplica radiação (descontando proteção de máscara/traje)
 //   Status.doencaRadiacao()              -> { nivel, nome, tetoVida, tetoCansaco, multBusca, danoHora }
+//   Status.aoMorrer(f)                   -> f(causa) quando a Vida chega a 0 (morte; o save é apagado)
 (function () {
   'use strict';
 
-  // Quanto cada atividade gasta por hora (% da barra).
+  // Quanto cada atividade gasta por hora (% da barra). Valores já com -25% (pedido do usuário).
   const GASTO_POR_HORA = {
-    andar:     { fome: 11, agua: 15, cansaco: 10 },
-    pedalar:   { fome: 8,  agua: 11, cansaco: 7 },
-    dirigir:   { fome: 4,  agua: 5,  cansaco: 3.5 },
-    vasculhar: { fome: 10, agua: 13, cansaco: 12 },
-    trabalhar: { fome: 9,  agua: 12, cansaco: 11 },
-    combate:   { fome: 6,  agua: 8,  cansaco: 8 }
+    andar:     { fome: 8.25, agua: 11.25, cansaco: 7.5 },
+    pedalar:   { fome: 6,    agua: 8.25,  cansaco: 5.25 },
+    dirigir:   { fome: 3,    agua: 3.75,  cansaco: 2.625 },
+    vasculhar: { fome: 7.5,  agua: 9.75,  cansaco: 9 },
+    trabalhar: { fome: 6.75, agua: 9,     cansaco: 8.25 },
+    combate:   { fome: 4.5,  agua: 6,     cansaco: 6 }
   };
 
   // Dano na Vida por hora (%) enquanto a barra está em 0%.
@@ -44,6 +45,18 @@
   const valores = { vida: 100, fome: 100, agua: 100, cansaco: 100, radiacao: 0 };
   let buffComida = null; // { id, ate, ... }
   const ouvintes = [];
+  const ouvintesMorte = [];
+  let morto = false, causaMorte = null;
+
+  function morrer(causa) {
+    if (morto) return;
+    morto = true;
+    causaMorte = causa || null;
+    for (const f of ouvintesMorte) { try { f(causaMorte); } catch (e) { console.warn(e); } }
+  }
+  function checarMorte(causa) {
+    if (!morto && valores.vida <= 0) morrer(causa);
+  }
 
   function doencaRadiacao(rad) {
     const r = rad === undefined ? valores.radiacao : rad;
@@ -75,19 +88,22 @@
     if (!g || !(horas > 0)) return;
     // Perks de economia metabólica, se disponíveis
     const multMetab = globalThis.Personagem && Personagem.multMetabolismo ? Personagem.multMetabolismo() : 1;
-    let dano = 0;
+    const partes = { sede: 0, fome: 0, radiacao: 0 };
     for (const barra of ['fome', 'agua', 'cansaco']) {
       const taxa = (g[barra] || 0) * multMetab;
       if (!taxa) continue;
       const antes = valores[barra];
       valores[barra] = Math.max(0, antes - taxa * horas);
       const horasEmZero = Math.max(0, horas - antes / taxa);
-      if (DANO_VIDA_POR_HORA[barra]) dano += DANO_VIDA_POR_HORA[barra] * horasEmZero;
+      if (DANO_VIDA_POR_HORA[barra]) partes[barra === 'agua' ? 'sede' : 'fome'] += DANO_VIDA_POR_HORA[barra] * horasEmZero;
     }
     const dRad = doencaRadiacao();
-    if (dRad.danoHora > 0) dano += dRad.danoHora * horas;
+    if (dRad.danoHora > 0) partes.radiacao += dRad.danoHora * horas;
+    const dano = partes.sede + partes.fome + partes.radiacao;
     valores.vida = Math.max(0, valores.vida - dano);
     notificar();
+    // Causa da morte: o que mais tirou Vida neste trecho
+    if (dano > 0) checarMorte(Object.keys(partes).sort((a, b) => partes[b] - partes[a])[0]);
   }
 
   function horasAteParar(atividade) {
@@ -123,7 +139,8 @@
     return valores.radiacao - antes;
   }
 
-  function alterar(delta) {
+  // causa: texto da morte se a Vida chegar a 0 por esta mudança (ex.: nome do item consumido)
+  function alterar(delta, causa) {
     if (!delta) return;
     let mudou = false;
     if (delta.radiacao) {
@@ -138,6 +155,7 @@
       if (novo !== valores[barra]) { valores[barra] = novo; mudou = true; }
     }
     if (mudou) notificar();
+    if (delta.vida < 0) checarMorte(causa);
   }
 
   function ativarBuffComida(idItem) {
@@ -161,6 +179,11 @@
     doencaRadiacao, gastar, alterar, adicionarRadiacao, ativarBuffComida,
     horasAteParar, podeAgir,
     ouvir(f) { ouvintes.push(f); },
+    aoMorrer(f) { ouvintesMorte.push(f); },
+    get morto() { return morto; },
+    get causaMorte() { return causaMorte; },
+    // Save carregado já com Vida 0 (morreu e a página fechou antes de apagar)
+    aposCarregar() { if (valores.vida <= 0) morrer(null); },
     exportar() { return { valores: { ...valores }, buffComida }; },
     importar(d) {
       if (!d) return;

@@ -38,7 +38,7 @@
       white-space: nowrap; color: #ded2aa; font: 700 var(--fonte)/1.2 "Courier Prime", "Courier New", monospace;
       text-shadow: -1px -1px 0 #12110f, 1px -1px 0 #12110f, -1px 1px 0 #12110f, 1px 1px 0 #12110f,
                    0 0 4px #000, 0 0 8px #000;
-      pointer-events: none;
+      pointer-events: auto; cursor: pointer;
     }
     .poi.sem-nome .nome { display: none; }
     .poi.nome-cima .nome { top: auto; bottom: calc(var(--anel) / 2 + 1px); }
@@ -78,6 +78,14 @@
       font: 700 13px/1 "Courier Prime", "Courier New", monospace; padding: 9px 12px;
     }
     #novo-jogo:hover { color: #eee3bd; border-color: #6a6350; }
+    #teste-veic {
+      position: absolute; top: 48px; right: 56px; z-index: 800; cursor: pointer;
+      background: rgba(40, 34, 20, .94); border: 1px solid #8a7a40; color: #e0b25a;
+      font: 700 13px/1 "Courier Prime", "Courier New", monospace; padding: 9px 12px;
+    }
+    #teste-veic[hidden] { display: none; }
+    #teste-veic:hover { color: #f4e7b5; }
+    body.acampado #teste-veic, body.inv-aberto #teste-veic, body.modal-aberto #teste-veic { display: none; }
     #painel {
       position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%); z-index: 800;
       background: rgba(29, 28, 24, .96); border: 1px solid #4a4536; color: #ded2aa; box-shadow: 0 4px 18px rgba(0,0,0,.6);
@@ -116,7 +124,20 @@
       font-size: 11px; color: #b5ab8c; display: flex; justify-content: space-between; gap: 6px;
     }
     #status-extra b { color: #f4e7b5; }
-    .jogador, .destino { background: none; border: none; }
+    .jogador, .destino, .veic-est { background: none; border: none; }
+    .veic-est .ic {
+      position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; box-sizing: border-box; border-radius: 4px;
+      background: rgba(26, 25, 22, .92); border: 2px solid #e0b25a; display: grid; place-items: center; cursor: pointer;
+      color: #e0b25a; box-shadow: 0 0 0 2px rgba(0,0,0,.35);
+    }
+    .veic-est .ic:hover { background: #3a362c; }
+    .veic-est .ic svg { width: 14px; height: 14px; fill: currentColor; }
+    .veic-est .nome {
+      position: absolute; top: 12px; left: 0; transform: translateX(-50%); white-space: nowrap; cursor: pointer;
+      color: #e0b25a; font: 700 12px/1.2 "Courier Prime", "Courier New", monospace;
+      text-shadow: -1px -1px 0 #12110f, 1px -1px 0 #12110f, -1px 1px 0 #12110f, 1px 1px 0 #12110f, 0 0 4px #000;
+    }
+    #mapa.z-longe .veic-est .nome { display: none; }
     .jogador .ponto {
       position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; border-radius: 50%; box-sizing: border-box;
       background: #f4e7b5; border: 3px solid #1a1916; box-shadow: 0 0 0 2px #f4e7b5, 0 0 10px 3px rgba(0,0,0,.6);
@@ -355,6 +376,28 @@
       background: rgba(29, 28, 24, .94); border: 1px solid #4a4536; color: #eee3bd; font: 700 18px "Courier Prime", monospace;
     }
     #a-fechar:hover { background: #3a362c; }
+    #morte {
+      position: fixed; inset: 0; z-index: 5000; display: grid; place-items: center;
+      background: radial-gradient(ellipse at center, rgba(40, 8, 6, .82), rgba(6, 5, 4, .96));
+    }
+    #morte[hidden] { display: none; }
+    #morte .caixa {
+      text-align: center; padding: 34px 48px; background: rgba(20, 19, 16, .96); border: 1px solid #6a3a30;
+      font: 700 15px/1.5 "Courier Prime", "Courier New", monospace; color: #d6c89c; min-width: 420px;
+    }
+    #morte h1 { margin: 0 0 10px; font-size: 40px; color: #d9573f; letter-spacing: 2px; }
+    #morte .causa { font-size: 18px; color: #eee3bd; margin: 0 0 6px; }
+    #morte .sub { color: #8f8670; margin: 0 0 22px; }
+    #morte button {
+      cursor: pointer; padding: 10px 26px; background: #3a2a22; border: 1px solid #8a4a3a; color: #f4e7b5;
+      font: 700 16px "Courier Prime", "Courier New", monospace;
+    }
+    #morte button:hover { background: #5a3a2e; }
+    #a-mao {
+      position: absolute; top: 12px; right: 62px; z-index: 5; height: 40px; padding: 0 14px; cursor: pointer;
+      background: rgba(29, 28, 24, .94); border: 1px solid #4a4536; color: #eee3bd; font: 700 15px "Courier Prime", monospace;
+    }
+    #a-mao:hover { background: #3a362c; }
     #a-recursos {
       position: absolute; top: 60px; right: 12px; z-index: 5; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
       background: rgba(29, 28, 24, .94); border: 1px solid #4a4536; padding: 8px 12px; max-width: calc(100vw - 24px);
@@ -464,6 +507,8 @@
   <div id="carregando">Carregando mapa…</div>
   <div id="relogio"></div>
   <button id="novo-jogo" title="Apaga o jogo salvo e recomeça">Novo jogo</button>
+  <button id="teste-veic" hidden title="Só para teste: adiciona um de cada veículo aqui e combustível">🧪 Teste: todos os veículos</button>
+  <div id="morte" hidden><div class="caixa"><h1>Você morreu</h1><p class="causa"></p><p class="sub"></p><button id="morte-novo">Novo Jogo</button></div></div>
   <div id="status">
     <div class="barra" data-b="vida"><span class="nome">Vida</span><span class="trilho"><span class="cheio"></span></span><span class="valor"></span></div>
     <div class="barra" data-b="fome"><span class="nome">Fome</span><span class="trilho"><span class="cheio"></span></span><span class="valor"></span></div>
@@ -701,7 +746,74 @@
 
     Personagem.ouvir(() => mostraStatus(Status.valores));
     Inventario.ouvir(() => mostraStatus(Status.valores));
+
+    // ---------------------------------------------------------------- veículos estacionados no mapa
+    // Vários veículos no mesmo lugar viram um marcador só.
+    const marcVeic = new Map(); // lugar -> { m, chave }
+    const SVG_VEIC = '<svg viewBox="0 0 20 20"><path d="M4 9l2-4h8l2 4h1v5h-2a2 2 0 0 1-4 0H9a2 2 0 0 1-4 0H3V9z"/></svg>';
+    function desenhaVeiculos() {
+      const fr = Inventario.frota, grupos = new Map();
+      for (const v of fr) {
+        if (v.comPersonagem || v.em || !v.pos) continue; // em uso, ou em cima de outro veículo
+        const lugar = v.pos.lat.toFixed(4) + ',' + v.pos.lon.toFixed(4);
+        const levando = fr.filter((x) => x.em === v.uid).map((x) => x.nome);
+        if (!grupos.has(lugar)) grupos.set(lugar, { pos: v.pos, nomes: [] });
+        grupos.get(lugar).nomes.push(v.nome + (levando.length ? ' + ' + levando.join(', ') : ''));
+      }
+      for (const [lugar, g] of grupos) {
+        const rot = g.nomes.length === 1 ? g.nomes[0] : `${g.nomes.length} veículos`;
+        const titulo = g.nomes.join('\n');
+        const chave = rot + '|' + titulo;
+        const atual = marcVeic.get(lugar);
+        if (atual && atual.chave === chave) continue;
+        if (atual) atual.m.remove();
+        const m = L.marker(ponto(g.pos.lat, g.pos.lon), {
+          icon: L.divIcon({ className: 'veic-est', html: `<span class="ic" title="${esc(titulo)}">${SVG_VEIC}</span><span class="nome" title="${esc(titulo)}">${esc(rot)}</span>`, iconSize: [0, 0] }),
+          zIndexOffset: 6000
+        });
+        const p = { ...g.pos };
+        m.on('click', () => Viagem.planejar(p.lat, p.lon, rot));
+        m.addTo(mapa);
+        marcVeic.set(lugar, { m, chave });
+      }
+      for (const [lugar, o] of marcVeic) if (!grupos.has(lugar)) { o.m.remove(); marcVeic.delete(lugar); }
+    }
+    Inventario.ouvir(desenhaVeiculos);
+
+    // ---------------------------------------------------------------- morte (Vida 0)
+    const TEXTO_MORTE = {
+      sede: 'Morreu de sede.',
+      fome: 'Morreu de fome.',
+      radiacao: 'Morreu pela doença da radiação.'
+    };
+    Status.aoMorrer((causa) => {
+      Salvar.apagar();
+      if (globalThis.fecharMenus) fecharMenus();
+      Viagem.pausar(true);
+      const dia = Math.floor(Tempo.minutos / 1440) + 1;
+      const el = document.getElementById('morte');
+      el.querySelector('.causa').textContent = TEXTO_MORTE[causa] || (causa ? `Morreu depois de consumir ${causa}.` : 'A Vida chegou a 0.');
+      el.querySelector('.sub').textContent = `Sobreviveu até o dia ${dia}. O jogo salvo foi apagado.`;
+      el.hidden = false;
+    });
+    document.getElementById('morte-novo').addEventListener('click', () => Salvar.novoJogo(true));
+
+    // ---------------------------------------------------------------- botão de teste (só com ?teste no link)
+    if (new URLSearchParams(location.search).has('teste')) {
+      const bt = document.getElementById('teste-veic');
+      bt.hidden = false;
+      bt.addEventListener('click', () => {
+        for (const vid in VEICULOS) Inventario.adicionar(vid, 1);
+        Inventario.adicionar('gasolina', 20000, { forcar: true });
+        Inventario.adicionar('diesel', 20000, { forcar: true });
+        Viagem.atualizarVelocidades();
+        bt.textContent = '🧪 Veículos adicionados (+20 L gasolina e diesel)';
+        setTimeout(() => { bt.textContent = '🧪 Teste: todos os veículos'; }, 3500);
+      });
+    }
+
     Salvar.iniciar();
+    desenhaVeiculos();
     Cidade.redesenhar();
     mostraStatus(Status.valores);
 

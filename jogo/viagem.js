@@ -256,7 +256,7 @@
 
   globalThis.Viagem = {
     iniciar, planejar, atualizarVelocidades, veiculoOperacional,
-    pausar(v) { pausado = !!v; },
+    pausar(v) { pausado = !!v || !!(globalThis.Status && Status.morto); },
     get posicao() { return pos && { ...pos }; },
     get andando() { return !!viagem; },
     exportar() { return { pos: pos && { ...pos }, viagem: viagem && { ...viagem } }; },

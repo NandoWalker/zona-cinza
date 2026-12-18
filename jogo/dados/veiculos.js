@@ -283,5 +283,45 @@
   };
   const VEICULOS_GRUPOS = {};
 
-  Object.assign(globalThis, { VEICULOS, VEICULOS_QUEBRADOS, CARCACAS, DESTROCOS, DESMONTAR_PECAS, VEICULOS_APELIDOS, VEICULOS_GRUPOS });
+  // ---------------------------------------------------------------- camp por veículo
+  // O camp é o que o veículo em uso consegue levar.
+  //   fogueira, descanso, gerador          -> nível da estação (espaços de fogo, conforto, gerador)
+  //   bancada, cozinha, quimica, fundicao,
+  //   curtume, alambique, estufa           -> até que nível de receita a estação abre
+  // Jangada e Barco a Motor são só para a água: o camp é o do veículo que vai em cima (ou a pé).
+  const CAMP_APE = { fogueira: 1, descanso: 1 };
+  const CARRO = { fogueira: 3, descanso: 4, cozinha: 5, quimica: 4 };
+  const CAMINHAO = { bancada: 10, cozinha: 10, quimica: 7, fundicao: 8, curtume: 4, alambique: 4, estufa: 1 };
+  const CAMP_VEICULO = {
+    bicicleta:           { fogueira: 1, descanso: 2 },
+    bicicleta_carrinho:  { fogueira: 2, descanso: 2, bancada: 3 },
+    carrinho_motorizado: { fogueira: 2, descanso: 3, bancada: 4, cozinha: 5 },
+    motocicleta:         { fogueira: 2, descanso: 3, bancada: 5, cozinha: 5 },
+    zaz968:      { ...CARRO, bancada: 6 },
+    vaz2101:     { ...CARRO, bancada: 6 },
+    gaz24:       { ...CARRO, bancada: 7 },
+    uaz469:      { ...CARRO, bancada: 8 },
+    volga_preto: { ...CARRO, bancada: 8 },
+    uaz452:      { fogueira: 4, descanso: 6, bancada: 9, cozinha: 10, quimica: 7, gerador: 4 },
+    gaz66:       { ...CAMINHAO, fogueira: 5, descanso: 6, gerador: 7 },
+    zil130:      { ...CAMINHAO, fogueira: 6, descanso: 6, gerador: 8 },
+    bav485:      { ...CAMINHAO, fogueira: 6, descanso: 6, gerador: 8 },
+    kamaz:       { ...CAMINHAO, fogueira: 7, descanso: 7, gerador: 9 },
+    kraz255:     { ...CAMINHAO, fogueira: 8, descanso: 7, gerador: 10 },
+    mi8:         { fogueira: 3, descanso: 8, bancada: 10, cozinha: 10, quimica: 7, gerador: 7 }
+  };
+
+  // ---------------------------------------------------------------- o que cada veículo leva em cima
+  //   pequeno: bicicleta, bicicleta com carrinho, carrinho motorizado ou moto | barco: jangada ou barco a motor
+  const VEIC_PEQUENOS = ['bicicleta', 'bicicleta_carrinho', 'carrinho_motorizado', 'motocicleta'];
+  const VEIC_BARCOS = ['jangada', 'barco_motor'];
+  const CAMINHOES = ['gaz66', 'zil130', 'bav485', 'kamaz', 'kraz255'];
+  const CARREGA = { jangada: { pequeno: 1 } };
+  for (const id of CAMINHOES) CARREGA[id] = { pequeno: 1, barco: 1 };
+  const classeVeiculo = (id) => (VEIC_PEQUENOS.includes(id) ? 'pequeno' : VEIC_BARCOS.includes(id) ? 'barco' : null);
+
+  Object.assign(globalThis, {
+    VEICULOS, VEICULOS_QUEBRADOS, CARCACAS, DESTROCOS, DESMONTAR_PECAS, VEICULOS_APELIDOS, VEICULOS_GRUPOS,
+    CAMP_APE, CAMP_VEICULO, VEIC_PEQUENOS, VEIC_BARCOS, CAMINHOES, CARREGA, classeVeiculo
+  });
 })();

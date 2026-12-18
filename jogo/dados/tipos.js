@@ -73,7 +73,8 @@
         L('garrafa', 0.4, 2, 3),
         L('trapos', 0.4, 2, 5),
         L('papel', 0.35, 2, 6),
-        L('parafuso', 0.2, 2, 5)
+        L('parafuso', 0.2, 2, 5),
+        L('carne_rato', 0.25, 1, 2)
       ],
       veiculos: [
         V('bicicleta_quebrada', 0.35),
@@ -117,7 +118,8 @@
         L('lanterna_pilha', 0.16, 1, 1),
         L('gazua', 0.14, 1, 2),
         L('faca_ferro', 0.12, 1, 1),
-        L('tapete', 0.05, 1, 1)
+        L('tapete', 0.05, 1, 1),
+        L('carvao_ativado', 0.15, 1, 2)
       ],
       veiculos: [V('bicicleta_quebrada', 0.18), V('zaz968_quebrado', 0.1)],
       bloqueios: [
@@ -164,6 +166,7 @@
       loot: [
         L('bandagem_esteril', 0.68, 1, 4),
         L('carvao_ativado', 0.62, 2, 5),
+        L('pocao_desintoxicante', 0.3, 1, 2),
         L('pomada_curativa', 0.32, 1, 2),
         L('analgesico', 0.35, 1, 2),
         L('antibioticos', 0.26, 1, 2),
@@ -224,7 +227,8 @@
         L('pa_sapador', 0.18, 1, 1),
         L('cofre_pequeno', 0.26, 1, 1),
         L('cofre_medio', 0.14, 1, 1),
-        L('cofre_grande', 0.06, 1, 1)
+        L('cofre_grande', 0.06, 1, 1),
+        L('carvao_ativado', 0.3, 1, 3)
       ],
       veiculos: [V('uaz469_quebrado', 0.22), V('gaz66_quebrado', 0.12)],
       bloqueios: [
@@ -375,7 +379,14 @@
         L('ervas_raras', 0.12, 1, 2),
         L('urtiga', 0.35, 2, 5),
         L('mel', 0.1, 1, 1),
-        L('silex', 0.28, 2, 3)
+        L('silex', 0.28, 2, 3),
+        // animais (caça/carcaça), até o combate voltar
+        L('carne_crua', 0.3, 1, 2),
+        L('carne_gordurosa', 0.18, 1, 2),
+        L('pele_crua', 0.25, 1, 1),
+        L('gordura', 0.15, 1, 2),
+        L('ossos', 0.3, 1, 2),
+        L('pele_grossa', 0.06, 1, 1)
       ]
     },
     campo: {
@@ -397,7 +408,13 @@
         L('trigo', 0.2, 2, 5),
         L('milho', 0.18, 2, 5),
         L('batata', 0.18, 2, 5),
-        L('ovo', 0.14, 1, 2)
+        L('ovo', 0.14, 1, 2),
+        // animais (caça/carcaça), até o combate voltar
+        L('carne_crua', 0.2, 1, 2),
+        L('carne_gordurosa', 0.1, 1, 2),
+        L('pele_crua', 0.15, 1, 1),
+        L('gordura', 0.08, 1, 1),
+        L('ossos', 0.25, 1, 2)
       ]
     },
     pantano: {
@@ -415,7 +432,12 @@
         L('ervas', 0.5, 3, 8),
         L('ervas_raras', 0.22, 1, 3),
         L('terra', 0.5, 2, 6),
-        L('graveto', 0.55, 2, 6)
+        L('graveto', 0.55, 2, 6),
+        // animais (caça/carcaça), até o combate voltar
+        L('carne_cobra', 0.3, 1, 2),
+        L('carne_gordurosa', 0.12, 1, 2),
+        L('gordura', 0.1, 1, 1),
+        L('ossos', 0.2, 1, 2)
       ]
     },
     estrada: {
@@ -708,7 +730,8 @@
         L('sucata_metal', 0.85, 9, 27), L('sucata_aluminio', 0.5, 3, 9), L('sucata_cobre', 0.4, 2, 8),
         L('sucata_chumbo', 0.35, 2, 5), L('plastico', 0.7, 3, 11), L('garrafa', 0.65, 3, 9),
         L('lata', 0.7, 3, 11), L('trapos', 0.65, 5, 12), L('pecas_borracha', 0.5, 3, 8),
-        L('bateria_carro_quebrada', 0.35, 1, 1), L('carrinho_construcao', 0.18, 1, 1), L('gazua', 0.2, 1, 2)
+        L('bateria_carro_quebrada', 0.35, 1, 1), L('carrinho_construcao', 0.18, 1, 1), L('gazua', 0.2, 1, 2),
+        L('carne_rato', 0.45, 1, 3)
       ]
     },
     pedreira: {
@@ -740,7 +763,7 @@
       veiculos: [V('uaz452_quebrada', 0.28)],
       bloqueios: [B('Gazua', 'Farmácia central do hospital trancada', 0.4), B('Pé de Cabra', 'Ala cirúrgica interditada', 0.3)],
       loot: [
-        L('bandagem_esteril', 0.8, 2, 6), L('carvao_ativado', 0.72, 3, 8), L('antibioticos', 0.42, 1, 3),
+        L('bandagem_esteril', 0.8, 2, 6), L('carvao_ativado', 0.72, 3, 8), L('pocao_desintoxicante', 0.3, 1, 2), L('antibioticos', 0.42, 1, 3),
         L('analgesico', 0.48, 1, 3), L('pomada_curativa', 0.4, 1, 3), L('estimulante', 0.25, 1, 2),
         L('balsamo', 0.14, 1, 1), L('farmacos', 0.1, 1, 1), L('alcool', 0.68, 150, 500),
         L('agua_destilada', 0.55, 2, 5), L('gp5', 0.25, 1, 1), L('trapos_limpos', 0.6, 5, 12),
@@ -796,7 +819,10 @@
         L('municao_rifle', 0.35, 3, 8), L('polvora', 0.5, 5, 15), L('chumbo', 0.5, 40, 120),
         L('faca_ferro', 0.35, 1, 1), L('machado_ferro', 0.25, 1, 1), L('pele_crua', 0.5, 1, 3),
         L('carne_salgada', 0.45, 1, 3), L('banha', 0.35, 1, 2), L('sal', 0.5, 3, 8),
-        L('fosforos', 0.65, 6, 18), L('lenha', 0.7, 5, 11), L('aguardente', 0.3, 1, 2)
+        L('fosforos', 0.65, 6, 18), L('lenha', 0.7, 5, 11), L('aguardente', 0.3, 1, 2),
+        // caça guardada, até o combate voltar
+        L('carne_crua', 0.45, 1, 3), L('carne_gordurosa', 0.35, 1, 2), L('gordura', 0.4, 1, 3),
+        L('pele_grossa', 0.2, 1, 1), L('ossos', 0.4, 1, 3), L('couro_qualidade', 0.12, 1, 1)
       ]
     },
     torre_vigia: {

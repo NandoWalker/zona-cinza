@@ -14,23 +14,50 @@ Jogo online: https://nandowalker.github.io/zona-cinza/jogo/
 Mapa + viagem (A*), tempo, status (Vida/Fome/Água/Cansaço/Radiação), inventário por peso,
 acampamento com 11 estações funcionando, loot (prédios, biomas, 34 tipos, 18 únicos),
 Personagem (nível/XP/equipamentos/perks), Diário, Procurar (cidades, luz, radiação, bloqueios,
-desmontagem de veículos), Mesa de Leitura (livros e cofres), veículos na viagem (combustível,
-desgaste, água).
+desmontagem de veículos), veículos na viagem (combustível, desgaste, água).
+
+LOTE DE 18/12 (2ª parte, aprovado pelo usuário: "perfeito, pau"):
+- Gasto de Fome/Água/Cansaço −25% (status.js GASTO_POR_HORA). Criar no acampamento gasta status como "trabalhar"
+  (15 min) e não deixa criar com Vida 0 ou Cansaço 0.
+- MORTE com Vida 0: tela "Você morreu" com a causa (sede, fome, radiação ou o item consumido), dia em que morreu,
+  save apagado e botão Novo Jogo. Save carregado já com Vida 0 também mostra a tela.
+- CAMP POR VEÍCULO (dados/veiculos.js CAMP_VEICULO): as estações e o nível de cada uma vêm do veículo em uso. Sem
+  construir/melhorar estação. A pé: Fogueira 1 + Descanso 1. Bicicleta: Descanso 2. Bic. com Carrinho: + Bancada
+  (até nv3). Carrinho Motorizado: + Cozinha simples. Moto: Bancada até nv5. Carros e Jipe: + Química simples
+  (Bancada nv6–8). Van UAZ-452: + Gerador nv4, Cozinha e Química completas. Caminhões: tudo (Fundição, Curtume,
+  Alambique, Estufa, Gerador 7–10). Mi-8: Fogueira, Descanso 8, Bancada, Cozinha, Química, Gerador (sem Fundição,
+  Curtume, Alambique, Estufa). Receita que o veículo não comporta aparece em "Precisa de veículo maior" com o nome do
+  primeiro veículo que libera.
+- "À MÃO" (botão no acampamento): Tocha, Lenha, Faca/Machado/Lança de Sílex, Clava, Corda, Bicicleta,
+  Bicicleta com Carrinho, Jangada (só na margem de rio/lago, até 1 km da água).
+- MESA DE LEITURA REMOVIDA: "Ler" (livro/revista) e "Arrombar" (cofres) são botões no Inventário e no chão do Procurar.
+- FROTA (inventario.js): cada veículo é uma unidade com lugar no mapa. Em uso / em cima de outro / estacionado.
+  Inventário > Veículos: Usar, Estacionar aqui (seguir a pé), Carregar no X, Descarregar aqui, Reparar, Ir até ele.
+  Veículos estacionados aparecem no mapa (vários no mesmo lugar = um marcador "N veículos"); clicar = ir até lá.
+  Caminhão leva 1 veículo pequeno (até moto) + 1 barco. Jangada leva 1 veículo pequeno (até moto); carro não vai.
+  Barco a Motor só se cria com caminhão em uso. Jangada e Barco não contam para o camp (vale o pequeno que vai em cima,
+  ou a pé). Carros e Van só atravessam rio por ponte; BAV-485 é anfíbio. Save antigo (garagem) vira unidades.
+- Partes de animais até o combate voltar: floresta, campo, pântano e cabana de caçador; Carne de Rato em rua e lixão;
+  Carne de Mutante na Zona. Receita nova Carne Picada (Cozinha nv1: Carne Crua x1 + Faca).
+- Revisão de itens: 18 receitas novas e usos novos (ver dados/bancadas.js). Radiação: Carvão Ativado −15 e mais fácil
+  de achar (casa, delegacia), Poção Desintoxicante −25 (farmácia, hospital), radiação dentro de prédio x1,25 (era x1,75),
+  dormir tira 2 de radiação por hora.
+- Clique no nome de Chornobyl (e de todos os locais) no mapa agora funciona.
+- BOTÃO DE TESTE: com ?teste=1 no link aparece "🧪 Teste: todos os veículos" (um de cada + 20 L de gasolina e diesel).
+  Link: https://nandowalker.github.io/zona-cinza/jogo/?teste=1
 COMBATE REMOVIDO (pedido do usuário: "tire tudo… depois vai ele"). combate.js apagado; Procurar não tem mais emboscada.
 Armas, munição, armaduras e perks continuam no jogo.
 Salvar/carregar automático (salvar.js, localStorage 'sinal_vostok_save'): salva a cada 3 s se algo mudou e ao fechar;
 ao abrir continua de onde parou (inclusive caminhada em andamento); botão "Novo jogo" no canto superior direito.
 BAÚ REMOVIDO (pedido do usuário). Save antigo: o que estava no baú vai para a mochila ao carregar.
-FABRICAR NO LOCAL: as receitas do acampamento (e fogueira, leitura, cofres, construir estações) usam a mochila +
+FABRICAR NO LOCAL: as receitas do acampamento (e fogueira, ler, cofres) usam a mochila +
 os itens no chão do lugar onde o personagem está (gasta primeiro o do chão). Ex.: motor no chão da oficina = dá para
 montar o carro ali. Se o item criado não couber na mochila, fica no chão do local. HUD do acampamento mostra "No local: N".
 MENUS SEM ROLAGEM (paginas.js): Procurar (3 colunas: prédio/vasculhar · itens no local · veículos e o que pode haver),
 Inventário, Estações do acampamento, Personagem e Diário. Listas longas viram páginas "◀ Página X/Y ▶"; depois de
 qualquer clique o menu fica na mesma página. Painéis ficam à direita da caixa de status. Testado em 1366x768 e 1920x1080.
 (O Caderno de Anotações do Diário é uma caixa de texto e continua rolando o próprio texto.)
-Estações SEM NÍVEL (já vêm prontas, todas as receitas liberadas; tem o item = pode criar): Bancada de Trabalho, Forno de Fundição,
-Curtume, Laboratório de Química, Alambique, Estufa, Cozinha. Aparência = a do último nível (usuário vai rever a aparência no final).
-Gerador, Fogueira, Local de Descanso e Mesa de Leitura continuam com nível.
+(Estações: ver CAMP POR VEÍCULO acima. A arte da estação é a do nível que o veículo leva.)
 Inventário: abas de categoria fixas, aparecem mesmo vazias (com contagem 0).
 Luz: não é obrigatória para vasculhar. Dentro de construção (qualquer prédio, mesmo claro) a luz equipada aumenta a chance
 de achar itens e gasta durabilidade; ao ar livre (rua, biomas, locais abertos) não muda nada.
@@ -77,19 +104,28 @@ Gerador das cidades: ferramentas/mapa/gerar_cidades.py (lê locais.js + parquet 
 - Veículos: fabricar Bicicleta na Bancada (só com peças), usar na viagem
   (mais rápida, mais carga, gasta durabilidade); Motocicleta gasta gasolina e sem combustível a rota volta a ser a pé.
 - Procurar: abrir bloqueio, drenar tanque (combustível vai para o chão do local), desmontar e serrar carcaça.
-- Mesa de Leitura: arrombar cofre.
+- Arrombar cofre pelo Procurar (cofre no chão) e pelo Inventário.
+- Lote 18/12 (2ª parte): camp de cada veículo, À mão, Jangada só na margem, frota (usar/carregar/estacionar/marcador
+  no mapa/salvar e recarregar/save antigo), morte (sede, item, save com Vida 0), dormir tira radiação, clique no nome
+  de Chornobyl, botão de teste. Progressão: todos os veículos montáveis em sequência (bicicleta → … → caminhões/Mi-8).
 - Nível 10: escolha de perk, novo ponto no nível 11, tudo salvo ao recarregar.
 - HUD do acampamento: correto.
 - Carro Elétrico removido (pedido do usuário).
 
 ## PROBLEMA CONHECIDO
-- Marcador de Chornobyl no mapa: a área externa não recebe clique, só o ícone central (funciona na prática).
+- Cápsula de Rifle não tem fonte (não cai em loot nem tem receita) → Munição de Rifle não dá para criar. Já era assim
+  antes deste lote; não foi mexido (usuário decide).
+- Carne de Mutante só cai em locais da Zona (regra no procurar.js), por isso a análise de dados não a enxerga.
 
 ## NÚMEROS DEFINIDOS PELA IA (usuário pode querer revisar)
 Chances/quantidades de loot, dados das armas/armaduras/máscaras/luzes (dados/perks.js),
 perks, velocidades/consumo dos veículos (dados/veiculos.js), custos e tempos que estavam vazios em dados/bancadas.js.
 Rebalanceamento de 18/12: pesos novos dos itens comuns (dados/itens.js), quantidade x1,5 dos materiais comuns no loot
 (dados/tipos.js e dados/unicos.js), faixas de m² das buscas por prédio, velocidade na estrada dos caminhões (45–52 km/h).
+Lote 18/12 (2ª parte): chances das partes de animais, ingredientes das 18 receitas novas, Fósforos rende 10, Mosto x2
+(Aguardente) e x4 (Uísque), Quitina Tratada x20 na armadura e x5 por lote, chances do Carvão Ativado, níveis de Gerador e
+Descanso de cada veículo, Cimento foi para o Tijolo Refratário (não há mais aprimorar), raio de 1 km da água para a
+Jangada, 20 L de combustível no botão de teste, 0,5 km = "aqui" para veículo estacionado.
 
 ## Dicas técnicas
 - Scripts simples sem módulos; tudo em globalThis.

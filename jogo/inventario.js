@@ -1,5 +1,5 @@
 // Inventário do personagem, limitado por PESO (kg) e não por espaços.
-// Gerencia itens, mochilas, equipamentos rápidos, desmontagem de peças e veículos da garagem.
+// Gerencia itens, mochilas, desmontagem de peças, leitura, cofres e a frota de veículos (em uso, carregados e estacionados no mapa).
 (function () {
   'use strict';
 
@@ -39,7 +39,7 @@
     uisque: { cansaco: 20, radiacao: -35 },
     aqua_vitae: { vida: 25, cansaco: 30, radiacao: -45 },
     // remédios
-    carvao_ativado: { vida: 5, radiacao: -8 },
+    carvao_ativado: { vida: 5, radiacao: -15 },
     bandagem_esteril: { vida: 15 },
     pomada_curativa: { vida: 25 },
     pocao_desintoxicante: { vida: 10, agua: 10, radiacao: -25 },
@@ -102,12 +102,72 @@
   };
 
   const bolsa = {};
-  const garagem = {}; // veículos montados, quebrados, carcaças e destroços -> qtd
-  const durVeiculos = {}; // idVeiculoMontado -> km equivalentes restantes
   let mochila = null;
-  let veiculoAtivo = null;
   let combAcum = 0; // acumulador fracionário de ml gastos na viagem
   const ouvintes = [];
+
+  // ---------------------------------------------------------------- frota: veículos montados com lugar no mapa
+  // Cada veículo é uma unidade { uid, id, dur, lat, lon, em }:
+  //   em uso      -> uid === ativo (vai com o personagem)
+  //   carregado   -> em = uid do veículo que o leva em cima (vai junto com ele)
+  //   estacionado -> lat/lon de onde ficou
+  const frota = [];
+  let ativo = null;  // uid do veículo em uso
+  let proxUid = 1;
+  const RAIO_AQUI_KM = 0.5;
+  const KM_GRAU = 111.195;
+
+  const unid = (uid) => frota.find((v) => v.uid === uid) || null;
+  const posPersonagem = () => (globalThis.Viagem && Viagem.posicao) || null;
+  function comPersonagem(v) {
+    for (let k = 0; v && k < 5; k++) {
+      if (v.uid === ativo) return true;
+      v = v.em ? unid(v.em) : null;
+    }
+    return false;
+  }
+  function posDe(v) {
+    if (comPersonagem(v)) return posPersonagem();
+    if (v.em) return posDe(unid(v.em) || {});
+    return Number.isFinite(v.lat) ? { lat: v.lat, lon: v.lon } : null;
+  }
+  function distKm(a, b) {
+    const dy = (a.lat - b.lat) * KM_GRAU;
+    const dx = (a.lon - b.lon) * KM_GRAU * Math.cos(a.lat * Math.PI / 180);
+    return Math.hypot(dx, dy);
+  }
+  function estaAqui(v) {
+    if (comPersonagem(v)) return true;
+    const p = posDe(v), pp = posPersonagem();
+    return !!(p && pp && distKm(p, pp) <= RAIO_AQUI_KM);
+  }
+  const unidadeAtiva = () => (ativo ? unid(ativo) : null);
+  const nomeV = (v) => (v && VEICULOS[v.id] ? VEICULOS[v.id].nome : 'Veículo');
+  const naAgua = () => {
+    const p = posPersonagem();
+    return !!(p && globalThis.Terreno && Terreno.terrenoEm && Terreno.terrenoEm(p.lat, p.lon) === 'agua');
+  };
+  // O veículo "carregador" leva v em cima? (respeita a vaga de cada tipo)
+  function podeLevar(carregador, v) {
+    if (!carregador || !v || carregador.uid === v.uid) return false;
+    const cls = classeVeiculo(v.id);
+    const vagas = (CARREGA[carregador.id] || {})[cls] || 0;
+    if (!vagas) return false;
+    return frota.filter((x) => x.em === carregador.uid && x.uid !== v.uid && classeVeiculo(x.id) === cls).length < vagas;
+  }
+  function estacionarEm(v, p) {
+    v.em = null;
+    v.lat = p ? p.lat : null;
+    v.lon = p ? p.lon : null;
+  }
+  // Veículo do camp: o que está em uso; barco/jangada usa o veículo pequeno que vai em cima (ou a pé)
+  function veiculoDoCamp() {
+    const a = unidadeAtiva();
+    if (!a) return null;
+    if (!VEIC_BARCOS.includes(a.id)) return a.id;
+    const emCima = frota.find((x) => x.em === a.uid && VEIC_PEQUENOS.includes(x.id));
+    return emCima ? emCima.id : null;
+  }
 
   let porNome = null, veicPorNome = null;
   function garanteMapaNomes() {
@@ -146,11 +206,11 @@
     return null;
   }
 
+  // Integridade (km) do veículo em uso daquele tipo (ou de um daquele tipo que esteja aqui)
   function durVeiculoAtual(vid) {
-    const v = globalThis.VEICULOS && VEICULOS[vid];
-    if (!v) return 0;
-    if (durVeiculos[vid] === undefined) durVeiculos[vid] = v.durMax;
-    return Math.max(0, Math.round(durVeiculos[vid]));
+    const a = unidadeAtiva();
+    const v = a && a.id === vid ? a : frota.find((x) => x.id === vid && estaAqui(x));
+    return v ? Math.max(0, Math.round(v.dur)) : 0;
   }
 
   function pesoAtual() {
@@ -165,8 +225,8 @@
   function pesoMaximo() {
     const bMoch = mochila && BONUS_MOCHILA[mochila] ? BONUS_MOCHILA[mochila] : 0;
     const bPers = globalThis.Personagem && Personagem.bonusCargaKg ? Personagem.bonusCargaKg() : 0;
-    const v = veiculoAtivo && VEICULOS[veiculoAtivo] && durVeiculoAtual(veiculoAtivo) > 0 ? VEICULOS[veiculoAtivo] : null;
-    const bVeic = v ? (v.carga || 0) : 0;
+    const a = unidadeAtiva();
+    const bVeic = a && VEICULOS[a.id] && a.dur > 0 ? (VEICULOS[a.id].carga || 0) : 0;
     return PESO_BASE + bMoch + bPers + bVeic;
   }
 
@@ -180,13 +240,10 @@
     if (ITENS_GRUPOS[idOuNome]) {
       return ITENS_GRUPOS[idOuNome].reduce((s, id) => s + (bolsa[id] || 0), 0);
     }
-    if (globalThis.VEICULOS_GRUPOS && VEICULOS_GRUPOS[idOuNome]) {
-      return VEICULOS_GRUPOS[idOuNome].reduce((s, id) => s + (garagem[id] || 0), 0);
-    }
     const id = resolverId(idOuNome);
     if (id) return bolsa[id] || 0;
     const vid = resolverVeiculoId(idOuNome);
-    return vid ? (garagem[vid] || 0) : 0;
+    return vid ? frota.filter((v) => v.id === vid && estaAqui(v)).length : 0;
   }
 
   function podeAdicionar(idOuNome, n) {
@@ -201,8 +258,17 @@
     if (!(q > 0)) return 0;
     const vid = resolverVeiculoId(idOuNome);
     if (vid) {
-      garagem[vid] = (garagem[vid] || 0) + q;
-      if (VEICULOS[vid] && durVeiculos[vid] === undefined) durVeiculos[vid] = VEICULOS[vid].durMax;
+      if (!VEICULOS[vid]) return 0;
+      // Veículo novo fica aqui: em uso se estiver a pé, em cima do veículo em uso se couber, senão estacionado
+      for (let k = 0; k < q; k++) {
+        const v = { uid: 'v' + (proxUid++), id: vid, dur: VEICULOS[vid].durMax, lat: null, lon: null, em: null };
+        frota.push(v);
+        const a = unidadeAtiva();
+        if (!a) { ativo = v.uid; combAcum = 0; }
+        else if (podeLevar(a, v)) v.em = a.uid;
+        else estacionarEm(v, posPersonagem());
+      }
+      if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
       notificar();
       return q;
     }
@@ -236,33 +302,22 @@
       if (falta < q) notificar();
       return q - falta;
     }
-    if (globalThis.VEICULOS_GRUPOS && VEICULOS_GRUPOS[idOuNome]) {
-      let falta = q;
-      for (const gid of VEICULOS_GRUPOS[idOuNome]) {
-        if (!garagem[gid]) continue;
-        const t = Math.min(falta, garagem[gid]);
-        garagem[gid] -= t;
-        if (garagem[gid] <= 0) delete garagem[gid];
-        falta -= t;
-        if (falta <= 0) break;
-      }
-      if (falta < q) notificar();
-      return q - falta;
-    }
     const vid = resolverVeiculoId(idOuNome);
     if (vid) {
-      if (!garagem[vid]) return 0;
-      const saiV = Math.min(q, garagem[vid]);
-      garagem[vid] -= saiV;
-      if (garagem[vid] <= 0) {
-        delete garagem[vid];
-        if (veiculoAtivo === vid) {
-          veiculoAtivo = null;
-          if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
-        }
+      // Gasta os daqui: primeiro os estacionados/carregados, por último o que está em uso
+      const daqui = frota.filter((v) => v.id === vid && estaAqui(v)).sort((a, b) => (a.uid === ativo) - (b.uid === ativo));
+      const sai = daqui.slice(0, q);
+      for (const v of sai) {
+        const p = posDe(v) || posPersonagem();
+        for (const x of frota) if (x.em === v.uid) estacionarEm(x, p);
+        if (v.uid === ativo) { ativo = null; combAcum = 0; }
+        frota.splice(frota.indexOf(v), 1);
       }
-      notificar();
-      return saiV;
+      if (sai.length) {
+        if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
+        notificar();
+      }
+      return sai.length;
     }
     const id = resolverId(idOuNome);
     if (!id || !bolsa[id]) return 0;
@@ -280,7 +335,8 @@
     const ef = EFEITOS_USO[id];
     if (!ef || !bolsa[id]) return false;
     remover(id, 1);
-    Status.alterar(ef);
+    Status.alterar(ef, ITENS[id].nome);
+    if (Status.morto) return true;
     const buff = Status.ativarBuffComida(id);
     aviso(`Usou: ${ITENS[id].nome}${buff ? ` · Efeito 24 h: ${buff.desc}` : ''}`);
     return true;
@@ -354,28 +410,142 @@
     notificar();
   }
 
-  // ---------------------------------------------------------------- Veículos montados
-  function equiparVeiculo(vid) {
-    if (!vid || veiculoAtivo === vid) {
-      if (veiculoAtivo && VEICULOS[veiculoAtivo]?.vel?.agua > 0 && globalThis.Terreno && globalThis.Viagem && Viagem.posicao) {
-        if (Terreno.terrenoEm(Viagem.posicao.lat, Viagem.posicao.lon) === 'agua') {
-          return aviso('Navegue até a margem antes de guardar a embarcação!');
-        }
-      }
-      veiculoAtivo = null;
-      combAcum = 0;
-      if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
-      aviso('Seguindo viagem a pé.');
-      notificar();
-      return;
+  // ---------------------------------------------------------------- Ler e arrombar cofre (em qualquer lugar)
+  const LEITURA = { livro: { min: 90, xp: 340, horas: 0.5 }, revista: { min: 45, xp: 140, horas: 0.25 } };
+  const COFRES = {
+    cofre_pequeno: {
+      min: 45, xp: 120, reqTxt: 'Gazua x1 ou Pé de Cabra + Kit de Ferramentas',
+      loot: [['municao_pistola', 8, 18], ['moedas_antigas', 3, 10], ['bandagem_esteril', 2, 4], ['antibioticos', 1, 2], ['makarov', 1, 1, 0.35], ['pecas_arma', 2, 4]]
+    },
+    cofre_medio: {
+      min: 75, xp: 240, reqTxt: 'Gazua x2 ou Serra de Metal + Pé de Cabra',
+      loot: [['municao_fuzil_assalto', 12, 26], ['municao_rifle', 8, 16], ['antibioticos', 1, 3], ['pecas_complexas', 2, 4], ['uisque', 1, 2], ['ak74', 1, 1, 0.45], ['capacitor', 1, 2, 0.4]]
+    },
+    cofre_grande: {
+      min: 120, xp: 450, reqTxt: 'Explosivo Plástico x1 ou Gazua x3 + Serra de Metal',
+      loot: [['pecas_avancadas', 2, 5], ['capacitor', 1, 3], ['balsamo', 1, 2], ['farmacos', 1, 2], ['municao_rifle', 14, 28], ['svd', 1, 1, 0.4], ['an94', 1, 1, 0.3], ['bateria_nuclear', 1, 1, 0.25]]
     }
-    if (!garagem[vid] || !VEICULOS[vid]) return;
-    veiculoAtivo = vid;
-    combAcum = 0;
-    durVeiculoAtual(vid);
-    if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
-    aviso(`Em uso: ${VEICULOS[vid].nome} (+${VEICULOS[vid].carga} kg).`);
+  };
+  const noChao = (id) => (globalThis.Procurar && Procurar.qtdNoChao ? Procurar.qtdNoChao(id) : 0);
+  // Quantidade na mochila + no chão do local (aceita id, nome ou grupo)
+  function qtdAqui(nome) {
+    const ids = ITENS_GRUPOS[nome] || [resolverId(nome)].filter(Boolean);
+    return ids.reduce((s, id) => s + (bolsa[id] || 0) + noChao(id), 0);
+  }
+  // Gasta primeiro da mochila, depois do chão do local
+  function gastarAqui(id, n) {
+    const m = remover(id, Math.min(n, bolsa[id] || 0));
+    return m + (n - m > 0 && globalThis.Procurar ? Procurar.tirarDoChao(id, n - m) : 0);
+  }
+
+  function lerLeitura(id) {
+    const L = LEITURA[id];
+    if (!L || qtdAqui(id) <= 0) return { erro: 'Nada para ler.' };
+    if (globalThis.Status && !Status.podeAgir()) return { erro: 'Sem energia: descanse ou alimente-se.' };
+    gastarAqui(id, 1);
+    if (globalThis.Tempo) Tempo.avancar(L.min);
+    if (globalThis.Status) Status.gastar('trabalhar', L.horas);
+    if (globalThis.Personagem) Personagem.ganharXP(L.xp, 'leitura');
+    if (globalThis.Diario) Diario.registrar(`Estudou ${ITENS[id].nome} (+${L.xp} XP).`, 'personagem');
     notificar();
+    return { ok: true, texto: `Leitura concluída: +${L.xp} XP!` };
+  }
+
+  function podeAbrirCofre(id) {
+    if (id === 'cofre_pequeno') return qtdAqui('gazua') >= 1 || (qtdAqui('Pé de Cabra') >= 1 && qtdAqui('Kit de Ferramentas') >= 1);
+    if (id === 'cofre_medio') return qtdAqui('gazua') >= 2 || (qtdAqui('Serra') >= 1 && qtdAqui('Pé de Cabra') >= 1);
+    return qtdAqui('explosivo_plastico') >= 1 || (qtdAqui('gazua') >= 3 && qtdAqui('Serra') >= 1);
+  }
+
+  function arrombarCofre(id) {
+    const cf = COFRES[id];
+    if (!cf || qtdAqui(id) <= 0) return { erro: 'O cofre não está aqui.' };
+    if (!podeAbrirCofre(id)) return { erro: `Exige: ${cf.reqTxt}.` };
+    if (globalThis.Status && !Status.podeAgir()) return { erro: 'Sem energia: descanse ou alimente-se.' };
+    // Gazua e explosivo são gastos; ferramentas só precisam existir
+    if (id === 'cofre_pequeno') { if (qtdAqui('gazua') >= 1) gastarAqui('gazua', 1); }
+    else if (id === 'cofre_medio') { if (qtdAqui('gazua') >= 2) gastarAqui('gazua', 2); }
+    else if (qtdAqui('explosivo_plastico') >= 1) gastarAqui('explosivo_plastico', 1);
+    else gastarAqui('gazua', 3);
+    gastarAqui(id, 1); // tira o cofre antes, para liberar peso
+    if (globalThis.Tempo) Tempo.avancar(cf.min);
+    if (globalThis.Status) Status.gastar('trabalhar', cf.min / 60);
+    const ganhos = [];
+    for (const [idIt, mn, mx, ch] of cf.loot) {
+      if (ch !== undefined && Math.random() > ch) continue;
+      const q = mn + Math.floor(Math.random() * (mx - mn + 1));
+      adicionar(idIt, q, { forcar: true });
+      ganhos.push(`${ITENS[idIt].nome} x${q}`);
+    }
+    if (globalThis.Personagem) Personagem.ganharXP(cf.xp, 'cofre');
+    if (globalThis.Diario) Diario.registrar(`Arrombou ${ITENS[id].nome}: ${ganhos.join(', ')}.`, 'saque');
+    notificar();
+    return { ok: true, texto: `Cofre aberto (+${cf.xp} XP, ${cf.min} min): ${ganhos.join(', ')}` };
+  }
+
+  // ---------------------------------------------------------------- Veículos montados: usar, estacionar, carregar
+  function atualizarViagem() { if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades(); }
+
+  // Passa a usar o veículo uid (precisa estar aqui). O que estava em uso vai em cima dele, se couber,
+  // ou fica estacionado aqui (com o que levava em cima).
+  function usarVeiculo(uid) {
+    const t = unid(uid);
+    if (!t || t.uid === ativo) return;
+    if (!estaAqui(t)) return aviso('Este veículo não está aqui: vá até ele.');
+    if (naAgua()) return aviso('Chegue à margem antes de trocar de veículo.');
+    const p = posPersonagem();
+    const atual = unidadeAtiva();
+    t.em = null; t.lat = null; t.lon = null;
+    let txt = `Em uso: ${nomeV(t)} (+${VEICULOS[t.id].carga} kg).`;
+    if (atual) {
+      if (podeLevar(t, atual)) { atual.em = t.uid; atual.lat = atual.lon = null; txt += ` ${nomeV(atual)} vai em cima.`; }
+      else { estacionarEm(atual, p); txt += ` ${nomeV(atual)} ficou estacionado aqui.`; }
+    }
+    ativo = t.uid;
+    combAcum = 0;
+    atualizarViagem();
+    aviso(txt);
+    notificar();
+  }
+
+  // Deixa o veículo em uso estacionado aqui (com o que leva em cima) e segue a pé
+  function estacionarVeiculo() {
+    const a = unidadeAtiva();
+    if (!a) return;
+    if (naAgua()) return aviso('Chegue à margem antes de deixar o veículo.');
+    estacionarEm(a, posPersonagem());
+    ativo = null;
+    combAcum = 0;
+    atualizarViagem();
+    aviso(`${nomeV(a)} ficou estacionado aqui. Seguindo a pé.`);
+    notificar();
+  }
+
+  // Põe em cima do veículo em uso um veículo que está aqui
+  function carregarVeiculo(uid) {
+    const v = unid(uid), a = unidadeAtiva();
+    if (!v || !a || !estaAqui(v)) return;
+    if (!podeLevar(a, v)) return aviso(`${nomeV(a)} não leva ${nomeV(v)} (sem vaga).`);
+    v.em = a.uid; v.lat = v.lon = null;
+    aviso(`${nomeV(v)} foi carregado no ${nomeV(a)}.`);
+    notificar();
+  }
+
+  // Tira de cima e deixa estacionado aqui
+  function descarregarVeiculo(uid) {
+    const v = unid(uid);
+    if (!v || !v.em) return;
+    estacionarEm(v, posDe(v) || posPersonagem());
+    aviso(`${nomeV(v)} ficou estacionado aqui.`);
+    notificar();
+  }
+
+  // Compatibilidade: equiparVeiculo(id do tipo) usa um daquele tipo que esteja aqui; sem id, estaciona
+  function equiparVeiculo(vid) {
+    const a = unidadeAtiva();
+    if (!vid || (a && a.id === vid)) return estacionarVeiculo();
+    const v = frota.find((x) => x.id === vid && estaAqui(x));
+    if (v) usarVeiculo(v.uid);
   }
 
   function pecaReparoVeiculo(vid) {
@@ -386,12 +556,14 @@
     return { item: 'pecas_automotivas', qtd: 2, ferr: 'Kit de Ferramentas' };
   }
 
-  function repararVeiculo(vid) {
-    const v = VEICULOS[vid];
-    if (!v || !garagem[vid]) return;
-    const dAt = durVeiculoAtual(vid);
+  function repararVeiculo(uid) {
+    const u = unid(uid);
+    const v = u && VEICULOS[u.id];
+    if (!v) return;
+    if (!estaAqui(u)) return aviso('Este veículo não está aqui.');
+    const dAt = Math.round(u.dur);
     if (dAt >= v.durMax) return aviso('Este veículo já está com 100% de integridade.');
-    const rep = pecaReparoVeiculo(vid);
+    const rep = pecaReparoVeiculo(u.id);
     if (qtd(rep.item) < rep.qtd) return aviso(`Exige ${ITENS[rep.item].nome} x${rep.qtd} para reparar.`);
     if (globalThis.Personagem && !Personagem.encontrarFerramenta(rep.ferr)) {
       return aviso(`Exige ${rep.ferr} na mochila para reparar.`);
@@ -399,15 +571,16 @@
     remover(rep.item, rep.qtd);
     if (globalThis.Personagem) Personagem.usarFerramenta(rep.ferr, 2);
     if (globalThis.Tempo) Tempo.avancar(25);
-    durVeiculos[vid] = Math.min(v.durMax, dAt + Math.round(v.durMax * 0.35));
-    if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
-    aviso(`${v.nome} reparado (${durVeiculoAtual(vid)}/${v.durMax} km).`);
+    u.dur = Math.min(v.durMax, dAt + Math.round(v.durMax * 0.35));
+    atualizarViagem();
+    aviso(`${v.nome} reparado (${Math.round(u.dur)}/${v.durMax} km).`);
     notificar();
   }
 
   function gastarVeiculoKm(dKm) {
-    if (!veiculoAtivo || !VEICULOS[veiculoAtivo] || !(dKm > 0)) return { ok: true };
-    const v = VEICULOS[veiculoAtivo];
+    const u = unidadeAtiva();
+    if (!u || !VEICULOS[u.id] || !(dKm > 0)) return { ok: true };
+    const v = VEICULOS[u.id];
     const mult = globalThis.Personagem && Personagem.multEconomiaMotor ? Personagem.multEconomiaMotor() : 1;
 
     // Combustível
@@ -425,8 +598,8 @@
     }
 
     // Desgaste mecânico
-    durVeiculos[veiculoAtivo] = Math.max(0, (durVeiculos[veiculoAtivo] ?? v.durMax) - dKm * mult);
-    if (durVeiculos[veiculoAtivo] <= 0) {
+    u.dur = Math.max(0, (u.dur ?? v.durMax) - dKm * mult);
+    if (u.dur <= 0) {
       if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
       notificar();
       return { quebrou: true };
@@ -461,6 +634,78 @@
       .sort((a, b) => ITENS[a].nome.localeCompare(ITENS[b].nome, 'pt-BR'));
   }
 
+  // ---------------------------------------------------------------- aba Veículos
+  function grupoFrota(v) {
+    if (v.uid === ativo) return 0;
+    if (comPersonagem(v)) return 1;
+    return estaAqui(v) ? 2 : 3;
+  }
+  function kmAte(v) {
+    const p = posDe(v), pp = posPersonagem();
+    return p && pp ? distKm(p, pp) : Infinity;
+  }
+  function frotaOrdenada() {
+    return [...frota].sort((a, b) => grupoFrota(a) - grupoFrota(b) || kmAte(a) - kmAte(b) || nomeV(a).localeCompare(nomeV(b), 'pt-BR'));
+  }
+  const kmCurto = (km) => (Number.isFinite(km) ? km.toLocaleString('pt-BR', { maximumFractionDigits: km < 10 ? 1 : 0 }) + ' km' : '?');
+  function ondeEsta(v) {
+    if (v.uid === ativo) return 'em uso';
+    const c = v.em ? unid(v.em) : null;
+    if (c) return `no ${nomeV(c)}` + (estaAqui(v) ? '' : ` · a ${kmCurto(kmAte(v))}`);
+    return estaAqui(v) ? 'estacionado aqui' : `a ${kmCurto(kmAte(v))}`;
+  }
+  // Estações que o veículo leva (camp por veículo)
+  function textoCamp(id) {
+    if (VEIC_BARCOS.includes(id)) return 'Só para a água: o camp é o do veículo pequeno que vai em cima (ou a pé).';
+    const c = CAMP_VEICULO[id] || CAMP_APE;
+    const ORDEM = ['fogueira', 'descanso', 'bancada', 'cozinha', 'quimica', 'gerador', 'fundicao', 'curtume', 'alambique', 'estufa'];
+    return ORDEM.filter((k) => c[k]).map((k) => {
+      const B = BANCADAS[k];
+      if (k === 'descanso') return `${B.nome} (conforto ${c[k]})`;
+      if (k === 'fogueira' || k === 'gerador') return `${B.nome} (nível ${c[k]})`;
+      return c[k] < B.niveis.length ? `${B.nome} (simples)` : B.nome;
+    }).join(', ');
+  }
+  function textoLeva(id) {
+    const cg = CARREGA[id];
+    if (!cg) return '';
+    return [cg.pequeno ? `${cg.pequeno} veículo pequeno (até moto)` : '', cg.barco ? `${cg.barco} barco (jangada ou barco a motor)` : ''].filter(Boolean).join(' + ');
+  }
+  function detalheVeiculo(u) {
+    const v = VEICULOS[u.id];
+    const a = unidadeAtiva();
+    const aqui = estaAqui(u);
+    const dAt = Math.round(u.dur);
+    const rep = pecaReparoVeiculo(u.id);
+    const emCima = frota.filter((x) => x.em === u.uid);
+    let h = `<h3>${esc(v.nome)}</h3><div class="bp-sub">${esc(ondeEsta(u))}</div>` +
+      `<div class="bp-linhas">` +
+      `<div><span>Bônus de Carga</span><b>+${v.carga.toLocaleString('pt-BR')} kg</b></div>` +
+      `<div><span>Estrada / Campo / Floresta / Pântano</span><b>${v.vel.estrada} / ${v.vel.campo} / ${v.vel.floresta} / ${v.vel.pantano} km/h</b></div>` +
+      `<div><span>Água</span><b>${v.vel.agua > 0 ? v.vel.agua + ' km/h (navega)' : 'não atravessa (só por ponte)'}</b></div>` +
+      `<div><span>Combustível</span><b>${v.comb ? `${ITENS[v.comb].nome} (${v.mlKm} ml/km · tem ${qtd(v.comb).toLocaleString('pt-BR')} ml)` : 'Não consome combustível'}</b></div>` +
+      `<div><span>Integridade</span><b>${dAt} / ${v.durMax} km</b></div>` +
+      `<div><span>Camp</span><b>${esc(textoCamp(u.id))}</b></div>` +
+      (CARREGA[u.id] ? `<div><span>Leva em cima</span><b>${esc(textoLeva(u.id))}${emCima.length ? ' · agora: ' + esc(emCima.map(nomeV).join(', ')) : ''}</b></div>` : '') +
+      `</div><div class="inv-acoes">`;
+    if (u.uid === ativo) {
+      h += `<button class="bp-acao" data-estacionar="1">Estacionar aqui (seguir a pé)</button>`;
+      for (const x of emCima) h += `<button class="inv-btn-sec" data-descarregar="${x.uid}">Descarregar ${esc(nomeV(x))} aqui</button>`;
+    } else if (aqui) {
+      const vaiEmCima = a && podeLevar(u, a);
+      h += `<button class="bp-acao" data-usarveic="${u.uid}">Usar este veículo</button>`;
+      if (a) h += `<div class="bp-sub">${esc(nomeV(a))} ${vaiEmCima ? 'vai em cima dele' : 'fica estacionado aqui'}.</div>`;
+      if (u.em) h += `<button class="inv-btn-sec" data-descarregar="${u.uid}">Descarregar aqui</button>`;
+      else if (a && podeLevar(a, u)) h += `<button class="inv-btn-sec" data-carregar="${u.uid}">Carregar no ${esc(nomeV(a))}</button>`;
+    } else {
+      h += `<button class="bp-acao" data-irveic="${u.uid}">Ir até ele (${esc(kmCurto(kmAte(u)))})</button>`;
+    }
+    if (aqui && dAt < v.durMax) {
+      h += `<button class="inv-btn-sec" data-repveic="${u.uid}">Reparar (${ITENS[rep.item].nome} x${rep.qtd} + ${rep.ferr})</button>`;
+    }
+    return h + `</div>`;
+  }
+
   function desenhar() {
     if (!caixa) return;
     const pAtual = pesoAtual(), pMax = pesoMaximo();
@@ -475,21 +720,19 @@
       const c = ITENS[id].cat;
       contCat[c] = (contCat[c] || 0) + 1;
     }
-    const contVeic = Object.keys(garagem).length;
+    const contVeic = frota.length;
 
     const ehAbaVeic = catAtiva === 'veiculos';
-    const ids = ehAbaVeic
-      ? Object.keys(garagem).sort((a, b) => (infoVeiculo(a)?.nome || a).localeCompare(infoVeiculo(b)?.nome || b, 'pt-BR'))
-      : idsFiltrados();
+    const ids = ehAbaVeic ? frotaOrdenada().map((v) => v.uid) : idsFiltrados();
     if (ehAbaVeic) {
-      if (!sel || !garagem[sel]) sel = ids[0] || null;
+      if (!sel || !unid(sel)) sel = ids[0] || null;
     } else if (!sel || !bolsa[sel] || (catAtiva !== 'todas' && ITENS[sel].cat !== catAtiva)) {
       sel = null; // escolhido depois de montar as páginas (primeiro item da página atual)
     }
 
     const eqPers = globalThis.Personagem ? Personagem.equipados : {};
     const mochTxt = (mochila && ITENS[mochila] ? `Mochila: ${esc(ITENS[mochila].nome)} (+${BONUS_MOCHILA[mochila]} kg)` : 'Sem mochila') +
-      (veiculoAtivo && VEICULOS[veiculoAtivo] ? ` · Veículo: ${esc(VEICULOS[veiculoAtivo].nome)} (+${VEICULOS[veiculoAtivo].carga} kg)` : '');
+      (unidadeAtiva() ? ` · Veículo: ${esc(nomeV(unidadeAtiva()))} (+${VEICULOS[unidadeAtiva().id].carga} kg)` : '');
 
     let abas = `<button class="inv-aba${catAtiva === 'todas' ? ' sel' : ''}" data-cat="todas">Todos (${totalTipos})</button>`;
     // Abas fixas: aparecem sempre, mesmo sem item na categoria
@@ -502,13 +745,12 @@
     if (!ids.length) {
       listaHtml = `<div class="inv-vazio">${catAtiva === 'todas' ? 'Mochila vazia.' : ehAbaVeic ? 'Nenhum veículo.' : 'Nada nesta categoria.'}</div>`;
     } else if (ehAbaVeic) {
-      for (const vid of ids) {
-        const v = infoVeiculo(vid);
-        const emUso = veiculoAtivo === vid ? ' <span class="inv-tag">[em uso]</span>' : '';
-        listaHtml += `<button class="inv-item${vid === sel ? ' sel' : ''}" data-item="${vid}">` +
-          `<span class="inv-inome">${esc(v ? v.nome : vid)}${emUso}</span>` +
-          `<span class="inv-iqtd">x${garagem[vid]}</span>` +
-          `<span class="inv-ipeso">${esc(v ? v.tipo : '')}</span>` +
+      for (const uid of ids) {
+        const v = unid(uid);
+        listaHtml += `<button class="inv-item${uid === sel ? ' sel' : ''}" data-item="${uid}">` +
+          `<span class="inv-inome">${esc(nomeV(v))} <span class="inv-tag">[${esc(ondeEsta(v))}]</span></span>` +
+          `<span class="inv-iqtd"></span>` +
+          `<span class="inv-ipeso">${Math.round(v.dur)}/${VEICULOS[v.id].durMax} km</span>` +
           `</button>`;
       }
     } else {
@@ -525,29 +767,8 @@
     }
 
     let detHtml = '<div class="inv-vazio">Selecione um item.</div>';
-    if (ehAbaVeic && sel && garagem[sel]) {
-      const v = infoVeiculo(sel);
-      detHtml = `<h3>${esc(v ? v.nome : sel)}</h3>` +
-        `<div class="bp-sub">Categoria: ${esc(v ? v.tipo : 'veículo')}</div>` +
-        `<div class="bp-linhas">` +
-        `<div><span>Quantidade</span><b>x${garagem[sel]}</b></div>`;
-      if (v && v.tipo === 'montado') {
-        const dAt = durVeiculoAtual(sel);
-        const rep = pecaReparoVeiculo(sel);
-        detHtml +=
-          `<div><span>Bônus de Carga</span><b>+${v.carga.toLocaleString('pt-BR')} kg</b></div>` +
-          `<div><span>Velocidade Estrada / Campo</span><b>${v.vel.estrada} / ${v.vel.campo} km/h</b></div>` +
-          `<div><span>Floresta / Pântano / Água</span><b>${v.vel.floresta} / ${v.vel.pantano} / ${v.vel.agua > 0 ? v.vel.agua + ' km/h (navega)' : 'bloqueado'}</b></div>` +
-          `<div><span>Combustível</span><b>${v.comb ? `${ITENS[v.comb].nome} (${v.mlKm} ml/km · estoque ${qtd(v.comb).toLocaleString('pt-BR')} ml)` : 'Não consome combustível'}</b></div>` +
-          `<div><span>Integridade</span><b>${dAt} / ${v.durMax} km</b></div>` +
-          `</div>` +
-          `<div class="inv-acoes">` +
-            `<button class="bp-acao" data-eqveic="${sel}">${veiculoAtivo === sel ? 'Guardar Veículo (ir a pé)' : 'Usar Veículo na Viagem'}</button>` +
-            (dAt < v.durMax ? `<button class="inv-btn-sec" data-repveic="${sel}">Reparar (${ITENS[rep.item].nome} x${rep.qtd} + ${rep.ferr})</button>` : '') +
-          `</div>`;
-      } else {
-        detHtml += `</div>`;
-      }
+    if (ehAbaVeic && sel && unid(sel)) {
+      detHtml = detalheVeiculo(unid(sel));
     } else if (sel && bolsa[sel]) {
       const it = ITENS[sel], n = bolsa[sel], ef = EFEITOS_USO[sel];
       const buffDef = globalThis.Status && Status.BUFFS_COMIDA[sel];
@@ -574,6 +795,13 @@
       detHtml += '<div class="inv-acoes">';
       if (ef) {
         detHtml += `<button class="bp-acao" data-usar="${sel}">Usar / Consumir (1)</button>`;
+      }
+      if (LEITURA[sel]) {
+        detHtml += `<button class="bp-acao" data-ler="${sel}">Ler (+${LEITURA[sel].xp} XP · ${LEITURA[sel].min} min)</button>`;
+      }
+      if (COFRES[sel]) {
+        detHtml += `<button class="bp-acao" data-cofre="${sel}"${podeAbrirCofre(sel) ? '' : ' disabled'}>Arrombar (${COFRES[sel].min} min)</button>` +
+          `<div class="bp-sub">Exige: ${esc(COFRES[sel].reqTxt)}</div>`;
       }
       if (sel === 'filtro_agua' && bolsa.agua_suja > 0) {
         detHtml += `<button class="bp-acao" data-filtrar="1">Purificar 1x Água Suja (tem ${bolsa.agua_suja})</button>`;
@@ -671,8 +899,19 @@
         return desenhar();
       }
       if (b.dataset.serrarpeca) return serrarPeca(b.dataset.serrarpeca);
-      if (b.dataset.eqveic) return equiparVeiculo(b.dataset.eqveic);
+      if (b.dataset.usarveic) return usarVeiculo(b.dataset.usarveic);
+      if (b.dataset.estacionar) return estacionarVeiculo();
+      if (b.dataset.carregar) return carregarVeiculo(b.dataset.carregar);
+      if (b.dataset.descarregar) return descarregarVeiculo(b.dataset.descarregar);
       if (b.dataset.repveic) return repararVeiculo(b.dataset.repveic);
+      if (b.dataset.irveic) {
+        const u = unid(b.dataset.irveic), p = u && posDe(u);
+        if (!p || !globalThis.Viagem) return;
+        fechar();
+        return Viagem.planejar(p.lat, p.lon, nomeV(u));
+      }
+      if (b.dataset.ler) { const r = lerLeitura(b.dataset.ler); return aviso(r.erro || r.texto); }
+      if (b.dataset.cofre) { const r = arrombarCofre(b.dataset.cofre); return aviso(r.erro || r.texto); }
       if (b.dataset.largar1) {
         const id = b.dataset.largar1, it = ITENS[id];
         if (!it) return;
@@ -700,26 +939,65 @@
     iniciar, abrir, fechar, alternar,
     qtd, adicionar, remover, podeAdicionar, resolverId, resolverVeiculoId, infoVeiculo,
     equiparMochila, equiparVeiculo, durVeiculoAtual, gastarVeiculoKm, desmontarPeca, textoDesmontar,
+    usarVeiculo, estacionarVeiculo, carregarVeiculo, descarregarVeiculo, veiculoDoCamp, posVeiculo: (uid) => { const u = unid(uid); return u ? posDe(u) : null; },
+    lerLeitura, arrombarCofre, COFRES, LEITURA,
     ouvir(f) { ouvintes.push(f); },
     get pesoAtual() { return pesoAtual(); },
     get pesoMaximo() { return pesoMaximo(); },
     get sobrecarregado() { return pesoAtual() > pesoMaximo() + 1e-6; },
     get mochila() { return mochila; },
-    get veiculoAtivo() { return veiculoAtivo; },
+    get veiculoAtivo() { const a = unidadeAtiva(); return a ? a.id : null; },
+    get veiculoAtivoUid() { return ativo; },
+    // Unidades da frota com posição calculada (para o mapa)
+    get frota() { return frota.map((v) => ({ ...v, emUso: v.uid === ativo, comPersonagem: comPersonagem(v), pos: posDe(v), nome: nomeV(v) })); },
     get aberto() { return aberto; },
     get itens() { return { ...bolsa }; },
-    get veiculos() { return { ...garagem }; },
+    get veiculos() {
+      const r = {};
+      for (const v of frota) if (estaAqui(v)) r[v.id] = (r[v.id] || 0) + 1;
+      return r;
+    },
     exportar() {
-      return { bolsa: { ...bolsa }, garagem: { ...garagem }, durVeiculos: { ...durVeiculos }, mochila, veiculoAtivo, combAcum };
+      return { bolsa: { ...bolsa }, frota: frota.map((v) => ({ ...v })), ativo, proxUid, mochila, combAcum };
     },
     importar(d) {
       if (!d) return;
-      const repor = (alvo, novo) => { for (const k in alvo) delete alvo[k]; Object.assign(alvo, novo || {}); };
-      repor(bolsa, d.bolsa); repor(garagem, d.garagem); repor(durVeiculos, d.durVeiculos);
-      for (const vid in garagem) if (!VEICULOS[vid]) delete garagem[vid];
+      for (const k in bolsa) delete bolsa[k];
+      Object.assign(bolsa, d.bolsa || {});
+      frota.length = 0;
+      ativo = null;
+      proxUid = Number(d.proxUid) || 1;
+      if (Array.isArray(d.frota)) {
+        for (const v of d.frota) if (v && VEICULOS[v.id]) frota.push({ uid: v.uid, id: v.id, dur: Number(v.dur ?? VEICULOS[v.id].durMax), lat: v.lat ?? null, lon: v.lon ?? null, em: v.em || null });
+        ativo = d.ativo && unid(d.ativo) ? d.ativo : null;
+        for (const v of frota) if (v.em && !unid(v.em)) v.em = null;
+      } else if (d.garagem) {
+        // Save antigo (garagem por tipo): vira unidades; posição definida em aposCarregar()
+        const dur = d.durVeiculos || {};
+        for (const vid in d.garagem) {
+          if (!VEICULOS[vid]) continue;
+          for (let k = 0; k < (d.garagem[vid] || 0); k++) {
+            const v = { uid: 'v' + (proxUid++), id: vid, dur: VEICULOS[vid].durMax, lat: null, lon: null, em: null };
+            if (vid === d.veiculoAtivo && !ativo) { ativo = v.uid; if (Number.isFinite(dur[vid])) v.dur = dur[vid]; }
+            frota.push(v);
+          }
+        }
+      }
+      for (const v of frota) { const n = Number(String(v.uid).slice(1)); if (n >= proxUid) proxUid = n + 1; }
       mochila = d.mochila || null;
-      veiculoAtivo = d.veiculoAtivo || null;
       combAcum = Number(d.combAcum) || 0;
+      notificar();
+    },
+    // Depois de carregar o save inteiro (Viagem já tem a posição): veículos sem lugar ficam onde o personagem está
+    aposCarregar() {
+      const p = posPersonagem();
+      for (const v of frota) {
+        if (v.uid === ativo || v.em || Number.isFinite(v.lat)) continue;
+        const a = unidadeAtiva();
+        if (a && podeLevar(a, v)) v.em = a.uid;
+        else estacionarEm(v, p);
+      }
+      atualizarViagem();
       notificar();
     }
   };

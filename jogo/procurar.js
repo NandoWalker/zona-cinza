@@ -250,6 +250,9 @@
         });
       }
 
+      // Na Zona de Exclusão também se acha carne de animais mutantes (até o combate voltar)
+      if (local.zona) for (const a of areas) a.loot = [...a.loot, { item: 'carne_mutante', chance: 0.25, qtd: [1, 2] }];
+
       est = {
         titulo: local.nome,
         subtitulo: t.nome + (local.zona ? ' · Zona de Exclusão' : ''),
@@ -378,7 +381,7 @@
   function radiacaoHoraArea(est, area) {
     const base = est.radBase || 0;
     if (base <= 0) return 0;
-    return area.aberto ? base : Math.round(base * 1.75);
+    return area.aberto ? base : Math.round(base * 1.25);
   }
 
   // Dentro de construção (prédio, posto, base...): a luz equipada aumenta a chance de achar itens.
@@ -679,6 +682,8 @@
           `<div class="proc-chao-btns">` +
             `<button class="inv-aba" data-pegar1="${id}">Pegar</button>` +
             (q > 1 ? `<button class="inv-aba" data-pegartodoid="${id}">Tudo</button>` : '') +
+            (Inventario.COFRES[id] ? `<button class="inv-aba" data-cofrechao="${id}" title="${esc(`Exige: ${Inventario.COFRES[id].reqTxt} · ${Inventario.COFRES[id].min} min`)}">Arrombar</button>` : '') +
+            (Inventario.LEITURA[id] ? `<button class="inv-aba" data-lerchao="${id}" title="+${Inventario.LEITURA[id].xp} XP · ${Inventario.LEITURA[id].min} min">Ler</button>` : '') +
             (DESMONTAR_PECAS[id] ? `<button class="inv-aba" data-desmontarpeca="${id}" title="${esc(`${DESMONTAR_PECAS[id].ferramentas.join(' + ')} · ${DESMONTAR_PECAS[id].tempo} min · Sai: ${Inventario.textoDesmontar(DESMONTAR_PECAS[id])}`)}">${DESMONTAR_PECAS[id].acao}</button>` : '') +
           `</div>` +
         `</div>`;
@@ -812,6 +817,10 @@
       else if (d.pegartodoid) pegarDoChao(d.pegartodoid, true);
       else if (d.pegartudo) pegarTudoChao();
       else if (d.desmontarpeca) desmontarDoChao(d.desmontarpeca);
+      else if (d.cofrechao || d.lerchao) {
+        const r = d.cofrechao ? Inventario.arrombarCofre(d.cofrechao) : Inventario.lerLeitura(d.lerchao);
+        aviso(r.erro || r.texto, !!r.erro);
+      }
       else return;
       // Redesenha sempre: as ações que param no meio (falta ferramenta, sem energia, mochila cheia)
       // também mostram a mensagem.

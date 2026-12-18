@@ -233,5 +233,19 @@
     return { pontos: simples.map(({ lat, lon, h, km }) => ({ lat, lon, h, km })), km, horas: h, ajustado };
   }
 
-  globalThis.Terreno = { carregar, rota, terrenoEm, definirVelocidades, VELOCIDADE_A_PE };
+  // Tem água (rio/lago) a até km do ponto? (para montar a jangada na margem)
+  function aguaPerto(lat, lon, km) {
+    if (!grade) return false;
+    const x0 = Math.floor(celX(lon)), y0 = Math.floor(celY(lat));
+    const r = Math.max(1, Math.ceil(km / kmY));
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        const x = x0 + dx, y = y0 + dy;
+        if (dentro(x, y) && grade[y * T.larg + x] === 0) return true;
+      }
+    }
+    return false;
+  }
+
+  globalThis.Terreno = { carregar, rota, terrenoEm, aguaPerto, definirVelocidades, VELOCIDADE_A_PE };
 })();

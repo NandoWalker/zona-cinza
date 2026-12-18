@@ -54,13 +54,25 @@
       if (!m || typeof m.importar !== 'function' || !(nome in d)) continue;
       try { m.importar(d[nome]); } catch (e) { console.warn('Falha ao carregar ' + nome + ':', e); }
     }
+    // Ajustes que precisam de todos os módulos já carregados (ex.: posição dos veículos)
+    for (const nome of MODULOS) {
+      const m = globalThis[nome];
+      if (m && typeof m.aposCarregar === 'function') {
+        try { m.aposCarregar(); } catch (e) { console.warn('Falha ao ajustar ' + nome + ':', e); }
+      }
+    }
     return true;
   }
 
-  function novoJogo() {
-    if (!confirm('Começar um novo jogo? O progresso salvo será apagado.')) return;
+  // Morte: apaga o salvo e não salva mais nesta página
+  function apagar() {
     bloqueado = true;
     try { localStorage.removeItem(CHAVE); } catch (_) {}
+  }
+
+  function novoJogo(semPerguntar) {
+    if (semPerguntar !== true && !confirm('Começar um novo jogo? O progresso salvo será apagado.')) return;
+    apagar();
     location.reload();
   }
 
@@ -85,5 +97,5 @@
     return carregou;
   }
 
-  globalThis.Salvar = { iniciar, salvar, carregar, novoJogo, CHAVE };
+  globalThis.Salvar = { iniciar, salvar, carregar, novoJogo, apagar, CHAVE };
 })();

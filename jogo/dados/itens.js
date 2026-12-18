@@ -457,7 +457,6 @@
     'Carne Assada / Peixe Assado': ['carne_assada', 'peixe_assado'],
     'Cinzas e Carvão': ['cinzas', 'carvao'],
     'Pele Crua Limpa / Tiras de Couro': ['pele_crua_limpa', 'tiras_couro'],
-    'Couro Grosso e Quitina Tratada': ['couro_grosso', 'quitina_tratada'],
     'Água Destilada e Mosto': ['agua_destilada', 'mosto'],
     'Maçã e Morango': ['maca', 'morango'],
     'Legumes / Repolho': ['legumes', 'repolho'],
