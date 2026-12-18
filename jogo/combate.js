@@ -121,6 +121,32 @@
     return false;
   }
 
+  // Próximo passo do inimigo pelo caminho mais curto até o jogador, contornando obstáculos e outros inimigos
+  function passoRumoAoJogador(e) {
+    const dist = Array.from({ length: ALT }, () => Array(LARG).fill(Infinity));
+    const livre = (x, y) => x >= 0 && y >= 0 && x < LARG && y < ALT &&
+      !b.obstaculos.some((o) => o.x === x && o.y === y) &&
+      !b.inimigos.some((o) => o !== e && o.vida > 0 && o.x === x && o.y === y);
+    dist[b.jog.y][b.jog.x] = 0;
+    const fila = [b.jog];
+    while (fila.length) {
+      const a = fila.shift();
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        const x = a.x + ox, y = a.y + oy;
+        if ((ox || oy) && livre(x, y) && dist[y][x] === Infinity) { dist[y][x] = dist[a.y][a.x] + 1; fila.push({ x, y }); }
+      }
+    }
+    const dx = Math.sign(b.jog.x - e.x), dy = Math.sign(b.jog.y - e.y);
+    const viz = [{ x: e.x + dx, y: e.y + dy }, { x: e.x + dx, y: e.y }, { x: e.x, y: e.y + dy }];
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) if (ox || oy) viz.push({ x: e.x + ox, y: e.y + oy });
+    let melhor = null, dMelhor = dist[e.y][e.x];
+    for (const c of viz) {
+      if (ocupada(c.x, c.y)) continue;
+      if (dist[c.y][c.x] < dMelhor) { melhor = c; dMelhor = dist[c.y][c.x]; }
+    }
+    return melhor;
+  }
+
   function emCobertura(ent) {
     return b.obstaculos.some((o) => Math.abs(o.x - ent.x) <= 1 && Math.abs(o.y - ent.y) <= 1);
   }
@@ -455,17 +481,9 @@
       let passos = e.mov;
       while (passos > 0 && distGrade(e, b.jog) > e.alcance) {
         passos--;
-        const dx = Math.sign(b.jog.x - e.x), dy = Math.sign(b.jog.y - e.y);
-        const cands = [
-          { x: e.x + dx, y: e.y + dy },
-          { x: e.x + dx, y: e.y },
-          { x: e.x, y: e.y + dy }
-        ];
-        let moveu = false;
-        for (const c of cands) {
-          if (!ocupada(c.x, c.y)) { e.x = c.x; e.y = c.y; moveu = true; break; }
-        }
-        if (!moveu) break;
+        const c = passoRumoAoJogador(e);
+        if (!c) break;
+        e.x = c.x; e.y = c.y;
 
         // Perk Ninguém Sai!: rifle equipado dispara reação quando inimigo se move no alcance
         const armaJ = armaAtual();

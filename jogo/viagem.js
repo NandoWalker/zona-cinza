@@ -32,7 +32,7 @@
   function modoAtividade() {
     const v = veiculoOperacional();
     if (!v) return 'andar';
-    if (v.comb || v.id === 'carro_eletrico') return 'dirigir';
+    if (v.comb) return 'dirigir';
     return 'pedalar';
   }
 

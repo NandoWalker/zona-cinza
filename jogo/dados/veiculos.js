@@ -88,10 +88,6 @@
       nome: 'Caminhão KrAZ-255', carga: 15000, comb: 'diesel', mlKm: 420, durMax: 2600,
       vel: { agua: 0, estrada: 58, campo: 44, floresta: 26, pantano: 14 }
     },
-    carro_eletrico: {
-      nome: 'Carro Elétrico', carga: 950, comb: null, mlKm: 0, durMax: 2200,
-      vel: { agua: 0, estrada: 75, campo: 36, floresta: 14, pantano: 5 }
-    },
     mi8: {
       nome: 'Helicóptero Mi-8', carga: 9000, comb: 'diesel', mlKm: 650, durMax: 3000,
       vel: { agua: 140, estrada: 140, campo: 140, floresta: 140, pantano: 140 }
@@ -219,9 +215,7 @@
     'GAZ-24': 'gaz24',
     'Volga': 'gaz24'
   };
-  const VEICULOS_GRUPOS = {
-    'Carcaça de Carro': Object.keys(CARCACAS).filter((id) => CARCACAS[id].carro)
-  };
+  const VEICULOS_GRUPOS = {};
 
   Object.assign(globalThis, { VEICULOS, VEICULOS_QUEBRADOS, CARCACAS, DESTROCOS, DESMONTAR_PECAS, VEICULOS_APELIDOS, VEICULOS_GRUPOS });
 })();

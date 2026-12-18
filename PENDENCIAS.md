@@ -8,6 +8,7 @@ Jogo online: https://nandowalker.github.io/zona-cinza/jogo/
 - Antes de criar, dizer em poucas linhas o que entendeu.
 - Pergunta = responder a pergunta, não sair fazendo.
 - Respostas curtas, em português, sempre com link clicável do resultado.
+- O jogo é apenas para PC.
 
 ## O que já existe (pronto)
 Mapa + viagem (A*), tempo, status (Vida/Fome/Água/Cansaço/Radiação), inventário por peso,
@@ -30,12 +31,15 @@ Gerador das cidades: ferramentas/mapa/gerar_cidades.py (lê locais.js + parquet 
 ## FALTA FAZER
 (nada pendente da lista)
 
-## NÃO TESTADO NO NAVEGADOR
-- Vencer combate e recolher o loot.
-- Usar veículo na viagem (precisa fabricar antes).
-- Desmontar veículo, abrir bloqueio, arrombar cofre.
-- Chegar ao nível 10 e escolher perk.
-- Correções finais: HUD do acampamento (#a-recursos movido para top:60px) e título duplicado no combate.
+## TESTADO NO NAVEGADOR (18/12/2026)
+- Combate: vencer e recolher espólios (20 de 20 vitórias). Corrigido: inimigo travava atrás de obstáculo na mesma linha; agora contorna.
+- Veículos: fabricar Bicicleta na Bancada (com Bicicleta Quebrada guardada pelo botão "Guardar Chassi p/ Bancada"), usar na viagem
+  (mais rápida, mais carga, gasta durabilidade); Motocicleta gasta gasolina e sem combustível a rota volta a ser a pé.
+- Procurar: abrir bloqueio, drenar tanque (combustível vai para o chão do local), desmontar e serrar carcaça.
+- Mesa de Leitura: arrombar cofre.
+- Nível 10: escolha de perk, novo ponto no nível 11, tudo salvo ao recarregar.
+- HUD do acampamento e título do combate: corretos.
+- Carro Elétrico removido (pedido do usuário).
 
 ## PROBLEMA CONHECIDO
 - Marcador de Chornobyl no mapa: a área externa não recebe clique, só o ícone central (funciona na prática).
