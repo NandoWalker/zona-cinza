@@ -18,6 +18,7 @@
     curtume: [545, 1000], quimica: [960, 1000], alambique: [1375, 1000]
   };
   const ESCALA = 0.95;
+  const LUGAR_BAU = [720, 560];
 
   // Rendimento de Fogo por combustível na Fogueira (conforme bancadas.js)
   const COMBUSTIVEIS_FOGO = [
@@ -78,6 +79,7 @@
   for (const id in BANCADAS) niveis[id] = BANCADAS[id].inicial;
 
   const recursos = { fogo: 0, eletricidade: 0 };
+  const bau = {}; // idItem -> qtd guardada no baú (vai junto com o acampamento, não pesa na mochila)
   let bomDescansoAte = 0, bomDescansoNivel = 0;
 
   let raiz, cena, painel, fundo, hudRec, aberto = false, sel = null, previa = 1, detalhe = null;
@@ -251,15 +253,17 @@
 
   // ---------------------------------------------------------------- cena
   function desenhaCena() {
-    const ordem = Object.keys(LUGAR).sort((a, b) => LUGAR[a][1] - LUGAR[b][1] || LUGAR[a][0] - LUGAR[b][0]);
+    const pos = (id) => (id === 'bau' ? LUGAR_BAU : LUGAR[id]);
+    const ordem = Object.keys(LUGAR).concat('bau').sort((a, b) => pos(a)[1] - pos(b)[1] || pos(a)[0] - pos(b)[0]);
     let est = '', rot = '';
     for (const id of ordem) {
-      const [x, y] = LUGAR[id], n = niveis[id];
+      const [x, y] = pos(id), n = id === 'bau' ? 1 : niveis[id];
       const [w, h] = ArteAcampamento.caixa[id];
-      est += `<g class="estacao" data-id="${id}" transform="translate(${x} ${y}) scale(${ESCALA})">` +
+      est += `<g class="estacao" data-id="${id}" transform="translate(${x} ${y}) scale(${id === 'bau' ? 0.85 : ESCALA})">` +
         `<rect class="alvo" x="${-w / 2}" y="${-h}" width="${w}" height="${h + 20}" fill="transparent"/>` +
         `<g class="arte">${ArteAcampamento.desenhar(id, n)}</g></g>`;
-      const nome = BANCADAS[id].nome, nv = n > 0 ? `Nv ${n}` : 'Construir';
+      const nome = id === 'bau' ? 'Baú' : BANCADAS[id].nome;
+      const nv = id === 'bau' ? pesoTxt(pesoBau()) : n > 0 ? `Nv ${n}` : 'Construir';
       const wn = nome.length * 11.4 + 24, wv = nv.length * 10.4 + 18, wt = wn + wv;
       rot += `<g class="rotulo${n > 0 ? '' : ' vazio'}" data-id="${id}" transform="translate(${x - wt / 2} ${y + 32})">` +
         `<rect class="r-nome" width="${wt}" height="30" rx="4"/>` +
@@ -273,6 +277,7 @@
 
   // ---------------------------------------------------------------- painel da estação
   function abrePainel(id) {
+    if (id === 'bau') return abreBau();
     sel = id;
     escolhaProd = 0;
     feedback('');
@@ -309,6 +314,7 @@
 
   function desenhaPainel() {
     if (!sel) return;
+    if (sel === 'bau') return desenhaBau();
     atualizaHudRecursos();
     const B = BANCADAS[sel], n = niveis[sel], M = max(sel);
     const [w, h] = ArteAcampamento.caixa[sel];
@@ -654,6 +660,86 @@
     desenhaPainel();
   }
 
+  // ---------------------------------------------------------------- baú
+  const pesoTxt = (kg) => (kg > 0 ? kg.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' kg' : 'vazio');
+  function pesoBau() {
+    let t = 0;
+    for (const id in bau) if (ITENS[id]) t += ITENS[id].peso * bau[id];
+    return Math.round(t * 10) / 10;
+  }
+  function qtdItemTxt(id, n) {
+    const it = ITENS[id];
+    return it.un === 'ml' ? `${n.toLocaleString('pt-BR')} ml` : it.un === 'g' ? `${n.toLocaleString('pt-BR')} g` : `x${n.toLocaleString('pt-BR')}`;
+  }
+  // "1" de cada vez: 500 ml para líquidos, 100 g para gramas, 1 unidade para o resto
+  const passo = (id) => (ITENS[id].un === 'ml' ? 500 : ITENS[id].un === 'g' ? 100 : 1);
+
+  function abreBau() {
+    sel = 'bau';
+    feedback('');
+    desenhaBau();
+    painel.hidden = false;
+    fundo.hidden = false;
+  }
+
+  function linhasBau(origem, acao) {
+    const ids = Object.keys(origem).filter((id) => ITENS[id] && origem[id] > 0)
+      .sort((a, b) => ITENS[a].nome.localeCompare(ITENS[b].nome, 'pt-BR'));
+    if (!ids.length) return `<div class="bau-vazio">${acao === 'guardar' ? 'Mochila vazia.' : 'Baú vazio.'}</div>`;
+    return ids.map((id) => {
+      const it = ITENS[id], n = origem[id], um = Math.min(n, passo(id));
+      const kg = (it.peso * n).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+      return `<div class="bau-linha"><span class="bau-nome">${esc(it.nome)}</span>` +
+        `<span class="bau-qtd">${qtdItemTxt(id, n)}<small>${kg} kg</small></span>` +
+        `<button data-${acao}="${id}">${acao === 'guardar' ? 'Guardar' : 'Pegar'} ${qtdItemTxt(id, um).replace(/^x/, '')}</button>` +
+        `<button data-${acao}tudo="${id}">Tudo</button></div>`;
+    }).join('');
+  }
+
+  function desenhaBau() {
+    atualizaHudRecursos();
+    const [w, h] = ArteAcampamento.caixa.bau;
+    const pAt = Inventario.pesoAtual.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+    const pMx = Inventario.pesoMaximo.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
+    painel.innerHTML =
+      `<div class="bp-cab">` +
+      `<svg class="bp-arte" viewBox="${-w / 2 - 20} ${-h - 10} ${w + 40} ${h + 50}">${ArteAcampamento.defs()}${ArteAcampamento.desenhar('bau', 1)}</svg>` +
+      `<div class="bp-tit"><h2>Baú</h2><div class="bp-nv">${pesoTxt(pesoBau())} guardados</div>` +
+      `<p>Fica sempre no acampamento e vai junto com ele. O que está no baú não pesa na mochila e fica salvo.</p>${msgHtml()}</div>` +
+      `<button class="bp-fechar" title="Fechar">✕</button></div>` +
+      `<div class="bau-corpo">` +
+      `<div class="bau-col"><h4>Mochila · ${pAt}/${pMx} kg</h4>${linhasBau(Inventario.itens, 'guardar')}</div>` +
+      `<div class="bau-col"><h4>Baú · ${pesoTxt(pesoBau())}</h4>${linhasBau(bau, 'pegar')}</div>` +
+      `</div>`;
+  }
+
+  function guardarNoBau(id, tudo) {
+    const tem = Inventario.qtd(id);
+    if (!ITENS[id] || tem <= 0) return;
+    const q = tudo ? tem : Math.min(tem, passo(id));
+    const n = Inventario.remover(id, q);
+    if (n > 0) bau[id] = (bau[id] || 0) + n;
+    feedback(n > 0 ? `Guardou ${qtdItemTxt(id, n)} de ${ITENS[id].nome} no baú.` : '', false);
+    desenhaCena();
+    desenhaBau();
+  }
+
+  function pegarDoBau(id, tudo) {
+    const tem = bau[id] || 0;
+    if (!ITENS[id] || tem <= 0) return;
+    const q = tudo ? tem : Math.min(tem, passo(id));
+    const n = Inventario.adicionar(id, q);
+    if (n > 0) {
+      bau[id] = tem - n;
+      if (bau[id] <= 0) delete bau[id];
+    }
+    if (n <= 0) feedback('Sem capacidade de peso livre na mochila.', true);
+    else if (n < q) feedback(`Pegou ${qtdItemTxt(id, n)} de ${ITENS[id].nome}: a mochila encheu.`, true);
+    else feedback(`Pegou ${qtdItemTxt(id, n)} de ${ITENS[id].nome}.`, false);
+    desenhaCena();
+    desenhaBau();
+  }
+
   // ---------------------------------------------------------------- abrir e fechar
   function abrir() {
     if (aberto) return;
@@ -717,6 +803,10 @@
       if (b.dataset.dormir) return executarDormir(b.dataset.dormir);
       if (b.dataset.ler) return executarLer(b.dataset.ler);
       if (b.dataset.cofre) return executarArrombarCofre(b.dataset.cofre);
+      if (b.dataset.guardar) return guardarNoBau(b.dataset.guardar, false);
+      if (b.dataset.guardartudo) return guardarNoBau(b.dataset.guardartudo, true);
+      if (b.dataset.pegar) return pegarDoBau(b.dataset.pegar, false);
+      if (b.dataset.pegartudo) return pegarDoBau(b.dataset.pegartudo, true);
     });
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !aberto) return;
@@ -736,13 +826,16 @@
     niveis, recursos,
     get bomDescanso() { return Tempo.minutos < bomDescansoAte ? bomDescansoNivel : 0; },
     get aberto() { return aberto; },
-    exportar() { return { niveis: { ...niveis }, recursos: { ...recursos }, bomDescansoAte, bomDescansoNivel }; },
+    get bau() { return { ...bau }; },
+    exportar() { return { niveis: { ...niveis }, recursos: { ...recursos }, bomDescansoAte, bomDescansoNivel, bau: { ...bau } }; },
     importar(d) {
       if (!d) return;
       for (const id in niveis) if (d.niveis && Number.isFinite(d.niveis[id])) niveis[id] = Math.max(0, Math.min(max(id), d.niveis[id]));
       for (const k in recursos) if (d.recursos && Number.isFinite(d.recursos[k])) recursos[k] = d.recursos[k];
       bomDescansoAte = Number(d.bomDescansoAte) || 0;
       bomDescansoNivel = Number(d.bomDescansoNivel) || 0;
+      for (const k in bau) delete bau[k];
+      for (const id in d.bau || {}) if (ITENS[id] && d.bau[id] > 0) bau[id] = d.bau[id];
       if (aberto) { desenhaCena(); atualizaHudRecursos(); }
     }
   };

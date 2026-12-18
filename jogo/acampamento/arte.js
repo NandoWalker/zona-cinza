@@ -868,10 +868,35 @@
     return s;
   };
 
+  // ---------------------------------------------------------------- Baú (sempre no acampamento)
+  A.bau = () => {
+    let s = somb(0, 4, 100, 15);
+    // corpo
+    s += R(-75, -58, 150, 58, C.mad);
+    s += L(-72, -39, 72, -39, C.madE, 1.6) + L(-72, -20, 72, -20, C.madE, 1.6);
+    // tampa abaulada: frente e tampo
+    s += P('M-75,-78 Q0,-104 75,-78 L75,-94 Q0,-120 -75,-94 Z', C.cerne);
+    s += P('M-75,-58 L-75,-78 Q0,-104 75,-78 L75,-58 Z', C.madC);
+    s += PL('M-72,-86 Q0,-111 72,-86', C.madE, 1.4);
+    // cintas de ferro
+    for (const x of [-56, 46]) {
+      s += R(x, -58, 10, 58, C.ferro, { w: 2 }) + R(x, -86, 10, 28, C.ferro, { w: 2 }) + R(x, -102, 10, 16, C.ferroC, { w: 2 });
+      s += E(x + 5, -48, 2, 2, C.ferroE, { w: 1 }) + E(x + 5, -10, 2, 2, C.ferroE, { w: 1 });
+    }
+    // cantoneiras
+    s += R(-78, -16, 12, 16, C.ferroE, { w: 2 }) + R(66, -16, 12, 16, C.ferroE, { w: 2 });
+    // fecho e cadeado
+    s += R(-10, -68, 20, 16, C.ferroE, { w: 2 });
+    s += PL('M-6,-50 L-6,-58 Q0,-66 6,-58 L6,-50', C.ferroC, 3);
+    s += R(-9, -52, 18, 15, C.amar, { w: 2 }) + E(0, -46, 2, 2.4, T, { w: 0 }) + L(0, -45, 0, -41, T, 1.6);
+    return s;
+  };
+
   // área clicável [largura, altura] de cada estação
   const caixa = {
     bancada: [360, 280], cozinha: [400, 270], quimica: [320, 270], fundicao: [380, 320], curtume: [400, 240],
-    alambique: [340, 260], fogueira: [380, 180], gerador: [400, 260], descanso: [360, 240], leitura: [320, 160], estufa: [320, 240]
+    alambique: [340, 260], fogueira: [380, 180], gerador: [400, 260], descanso: [360, 240], leitura: [320, 160], estufa: [320, 240],
+    bau: [190, 130]
   };
 
   const desenhar = (id, n) => (!A[id] ? '' : n <= 0 ? obra(caixa[id][0] * 0.68, id === 'estufa' ? 70 : 60) : A[id](n));
