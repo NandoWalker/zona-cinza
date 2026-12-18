@@ -1,27 +1,65 @@
-// Movimento do personagem pelo mapa.
-//   * Clique no mapa ou num local -> mostra a rota (melhor caminho a pé) e o tempo da viagem.
+// Movimento do personagem pelo mapa (a pé ou com veículo equipado, inclusive barcos e anfíbios na água).
+//   * Clique no mapa ou num local -> mostra a rota (melhor caminho para o meio de transporte atual) e o tempo.
 //   * "Ir" confirma; "Cancelar" descarta. Enquanto a rota é mostrada, o personagem fica parado.
-//   * Andando, o relógio avança pelo tempo real da caminhada (Tempo, Terreno)
-//     e as barras do personagem caem (Status). Com Cansaço ou Vida em 0% ele para.
-//
-//   Viagem.iniciar({ mapa, ponto, geo, partida: { lat, lon, nome } })
-//     ponto(lat, lon) -> L.LatLng do mapa;  geo(latLng) -> { lat, lon }
-//   Viagem.planejar(lat, lon, nome)   (usado também pelo clique nos locais)
-//   Viagem.pausar(true|false)         -> para a caminhada (ex.: acampamento aberto) e retoma
+//   * Em deslocamento, o relógio avança, as barras caem (Status) e veículos a motor consomem combustível/durabilidade.
 (function () {
   'use strict';
 
   let mapa, ponto, geo;
   let pos = null;            // posição do personagem { lat, lon }
-  let viagem = null;         // { rota, nome, h }  -> caminhada em andamento
-  let previa = null;         // { rota, nome }     -> rota mostrada esperando confirmação
+  let viagem = null;         // { rota, nome, h, kmAnt } -> deslocamento em andamento
+  let previa = null;         // { rota, nome, lat, lon } -> rota mostrada esperando confirmação
   let pronto = false;
   let pausado = false;
   let marcador, linhaPrevia, linhaViagem, marcaDestino, ultimo = 0, avisoAte = 0;
+
   const painel = () => document.getElementById('painel');
   const relogio = () => document.getElementById('relogio');
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const kmTxt = (km) => km.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + ' km';
+
+  // Descobre se há um veículo montado operacional (com integridade > 0 e combustível disponível)
+  function veiculoOperacional() {
+    if (!globalThis.Inventario || !Inventario.veiculoAtivo) return null;
+    const vid = Inventario.veiculoAtivo;
+    const v = globalThis.VEICULOS && VEICULOS[vid];
+    if (!v) return null;
+    if (Inventario.durVeiculoAtual(vid) <= 0) return null;
+    if (v.comb && v.mlKm > 0 && Inventario.qtd(v.comb) <= 0) return null;
+    return { id: vid, ...v };
+  }
+
+  function modoAtividade() {
+    const v = veiculoOperacional();
+    if (!v) return 'andar';
+    if (v.comb || v.id === 'carro_eletrico') return 'dirigir';
+    return 'pedalar';
+  }
+
+  function atualizarVelocidades() {
+    if (!globalThis.Terreno || !Terreno.definirVelocidades) return;
+    const v = veiculoOperacional();
+    const bd = globalThis.Acampamento ? Acampamento.bomDescanso : 0;
+    if (v) {
+      const mult = 1 + bd * 0.10;
+      const mapaVel = {};
+      for (const k of ['agua', 'estrada', 'campo', 'floresta', 'pantano']) {
+        mapaVel[k] = (v.vel[k] || 0) * mult;
+      }
+      Terreno.definirVelocidades(mapaVel);
+    } else {
+      const multPerk = 1 + (globalThis.Personagem ? Personagem.nivelPerk('maratonista') * 0.10 : 0);
+      const bonusDescanso = bd > 0 ? 3 : 0;
+      const base = Terreno.VELOCIDADE_A_PE;
+      Terreno.definirVelocidades({
+        agua: 0,
+        estrada: (base.estrada + bonusDescanso) * multPerk,
+        campo: (base.campo + bonusDescanso) * multPerk,
+        floresta: (base.floresta + bonusDescanso * 0.7) * multPerk,
+        pantano: (base.pantano + bonusDescanso * 0.4) * multPerk
+      });
+    }
+  }
 
   function iniciar(op) {
     mapa = op.mapa; ponto = op.ponto; geo = op.geo;
@@ -43,9 +81,13 @@
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.acao === 'ir') confirmar();
+      else if (b.dataset.acao === 'vasculhar' && globalThis.Procurar) { esconder(); Procurar.abrir(); }
       else fecharPrevia();
     });
-    Terreno.carregar().then(() => { pronto = true; }).catch((e) => {
+    Terreno.carregar().then(() => {
+      pronto = true;
+      atualizarVelocidades();
+    }).catch((e) => {
       mostrar(`<div class="erro">Erro ao carregar o terreno: ${esc(e.message)}</div>`);
     });
     requestAnimationFrame(passo);
@@ -58,29 +100,52 @@
       mostrar(`<div class="erro">${motivoParado()}</div>`);
       return;
     }
+    if (globalThis.Inventario && Inventario.sobrecarregado) {
+      mostrar(`<div class="erro">Excesso de peso (${Inventario.pesoAtual.toFixed(1)}/${Inventario.pesoMaximo.toFixed(1)} kg): largue itens ou equipe mochila/veículo.</div>`);
+      return;
+    }
+    atualizarVelocidades();
+    const v = veiculoOperacional();
     const r = Terreno.rota(pos.lat, pos.lon, lat, lon);
-    previa = { rota: r, nome };
+    previa = { rota: r, nome, lat, lon };
+    const meioTxt = v ? `de ${v.nome}` : 'a pé';
+
     if (!r) {
       linhaPrevia.setLatLngs([]);
       marcaDestino.remove();
       mostrar(`<div class="titulo">${esc(nome || 'Ponto no mapa')}</div>` +
-        '<div class="erro">Sem caminho a pé até aqui.</div>' +
+        `<div class="erro">Sem caminho ${esc(meioTxt)} até aqui.</div>` +
         '<div class="botoes"><button data-acao="cancelar">OK</button></div>');
       return;
     }
     linhaPrevia.setLatLngs(r.pontos.map((p) => ponto(p.lat, p.lon)));
     const fim = r.pontos[r.pontos.length - 1];
     marcaDestino.setLatLng(ponto(fim.lat, fim.lon)).addTo(mapa);
+
+    let combHtml = '';
+    if (v && v.comb && v.mlKm > 0) {
+      const mult = globalThis.Personagem && Personagem.multEconomiaMotor ? Personagem.multEconomiaMotor() : 1;
+      const estMl = Math.ceil(r.km * v.mlKm * mult);
+      const temMl = Inventario.qtd(v.comb);
+      const falta = temMl < estMl;
+      combHtml = `<div class="sub${falta ? ' erro' : ''}">Combustível est.: ${estMl.toLocaleString('pt-BR')} ml de ${ITENS[v.comb].nome} (tem ${temMl.toLocaleString('pt-BR')} ml)</div>`;
+    } else if (globalThis.Inventario && Inventario.veiculoAtivo && !v) {
+      const vBruto = VEICULOS[Inventario.veiculoAtivo];
+      combHtml = `<div class="sub aviso">${esc(vBruto.nome)} sem combustível ou quebrado: rota calculada a pé.</div>`;
+    }
+
     mostrar(`<div class="titulo">${esc(nome || 'Ponto no mapa')}</div>` +
-      `<div class="linha">${kmTxt(r.km)} · ${Tempo.duracao(r.horas)} a pé</div>` +
+      `<div class="linha">${kmTxt(r.km)} · ${Tempo.duracao(r.horas)} ${esc(meioTxt)}</div>` +
+      combHtml +
       `<div class="sub">Chegada: ${Tempo.texto(Math.floor(Tempo.minutos) + Math.round(r.horas * 60))}</div>` +
-      (r.ajustado ? '<div class="sub aviso">Destino na água: a rota vai até a margem.</div>' : '') +
+      (r.ajustado ? '<div class="sub aviso">Destino na água: a rota vai até a margem (use barco ou anfíbio para navegar).</div>' : '') +
       '<div class="botoes"><button data-acao="ir">Ir</button><button data-acao="cancelar">Cancelar</button></div>');
   }
 
   function confirmar() {
     if (!previa || !previa.rota) return fecharPrevia();
-    viagem = { rota: previa.rota, nome: previa.nome, h: 0 };
+    if (globalThis.Inventario && Inventario.sobrecarregado) return;
+    viagem = { rota: previa.rota, nome: previa.nome, h: 0, kmAnt: 0 };
     previa = null;
     linhaPrevia.setLatLngs([]);
     linhaViagem.setLatLngs(viagem.rota.pontos.map((p) => ponto(p.lat, p.lon)));
@@ -100,7 +165,7 @@
     }
   }
 
-  // ---------------------------------------------------------------- caminhada
+  // ---------------------------------------------------------------- deslocamento
   function posicaoEm(rota, h) {
     const p = rota.pontos;
     let k = 0;
@@ -115,19 +180,31 @@
     ultimo = agora;
     if (viagem && !previa && !pausado && dt > 0) {
       const r = viagem.rota;
-      const dh = Math.min(dt / Tempo.SEGUNDOS_POR_HORA, r.horas - viagem.h, Status.horasAteParar('andar'));
+      const ativ = modoAtividade();
+      const dh = Math.min(dt / Tempo.SEGUNDOS_POR_HORA, r.horas - viagem.h, Status.horasAteParar(ativ));
       viagem.h += dh;
       const visivel = mapa.getBounds().contains(marcador.getLatLng());
       const p = posicaoEm(r, viagem.h);
+      const dKm = Math.max(0, p.km - (viagem.kmAnt || 0));
+      viagem.kmAnt = p.km;
       pos = { lat: p.lat, lon: p.lon };
       marcador.setLatLng(ponto(pos.lat, pos.lon));
       linhaViagem.setLatLngs([ponto(pos.lat, pos.lon)].concat(r.pontos.slice(p.k + 1).map((q) => ponto(q.lat, q.lon))));
       Tempo.avancar(dh * 60);
-      Status.gastar('andar', dh);
+      Status.gastar(ativ, dh);
+
+      let falhaVeic = null;
+      if (veiculoOperacional() && dKm > 0) {
+        const resV = Inventario.gastarVeiculoKm(dKm);
+        if (resV.semCombustivel) falhaVeic = 'Combustível esgotado! Veículo parou.';
+        else if (resV.quebrou) falhaVeic = 'O veículo sofreu pane mecânica (0 km de integridade)!';
+      }
+
       if (visivel && !mapa.getBounds().pad(-0.15).contains(marcador.getLatLng())) {
         mapa.panTo(marcador.getLatLng(), { animate: true, duration: 0.6 });
       }
-      if (!Status.podeAgir()) parou();
+      if (falhaVeic) parouComMensagem(falhaVeic);
+      else if (!Status.podeAgir()) parou();
       else if (viagem.h >= r.horas - 1e-9) chegou();
       else painelViagem(r.km - p.km, r.horas - viagem.h);
     }
@@ -138,8 +215,11 @@
   function painelViagem(faltaKm, faltaH) {
     const r = viagem.rota;
     if (faltaKm === undefined) { faltaKm = r.km; faltaH = r.horas; }
+    const v = veiculoOperacional();
+    const combSub = v && v.comb ? `<div class="sub">${esc(v.nome)} · ${ITENS[v.comb].nome}: ${Inventario.qtd(v.comb).toLocaleString('pt-BR')} ml</div>` : (v ? `<div class="sub">${esc(v.nome)}</div>` : '');
     mostrar(`<div class="titulo">Indo para ${esc(viagem.nome || 'ponto no mapa')}</div>` +
-      `<div class="linha">Faltam ${kmTxt(faltaKm)} · ${Tempo.duracao(faltaH)}</div>`);
+      `<div class="linha">Faltam ${kmTxt(faltaKm)} · ${Tempo.duracao(faltaH)}</div>` +
+      combSub);
   }
 
   function chegou() {
@@ -147,28 +227,34 @@
     viagem = null;
     linhaViagem.setLatLngs([]);
     marcaDestino.remove();
-    mostrar(`<div class="titulo">Chegou${nome ? ': ' + esc(nome) : ''}</div>`);
-    avisoAte = performance.now() + 3000;
+    if (nome && globalThis.Diario) Diario.registrar(`Chegou a ${nome}.`, 'viagem');
+    const loc = globalThis.Procurar && Procurar.localMaisProximo(pos);
+    mostrar(`<div class="titulo">Chegou${nome ? ': ' + esc(nome) : ''}</div>` +
+      (loc ? `<div class="botoes"><button data-acao="vasculhar">Procurar em ${esc(loc.nome)}</button><button data-acao="cancelar">Fechar</button></div>` : ''));
+    avisoAte = performance.now() + (loc ? 7000 : 3000);
   }
 
   function motivoParado() {
     return Status.valores.vida <= 0 ? 'Vida em 0%: o personagem não consegue fazer nada.'
-                                    : 'Cansaço em 0%: o personagem não consegue fazer nada.';
+                                    : 'Cansaço em 0%: descanse no Acampamento ou consuma energizante.';
   }
 
   function parou() {
+    parouComMensagem(motivoParado());
+  }
+
+  function parouComMensagem(txt) {
     viagem = null;
     linhaViagem.setLatLngs([]);
     marcaDestino.remove();
-    mostrar(`<div class="erro">${motivoParado()}</div>`);
+    mostrar(`<div class="erro">${esc(txt)}</div>`);
   }
 
-  // ---------------------------------------------------------------- painel
   function mostrar(html) { const p = painel(); p.innerHTML = html; p.hidden = false; }
   function esconder() { const p = painel(); p.hidden = true; p.innerHTML = ''; }
 
   globalThis.Viagem = {
-    iniciar, planejar,
+    iniciar, planejar, atualizarVelocidades, veiculoOperacional,
     pausar(v) { pausado = !!v; },
     get posicao() { return pos && { ...pos }; },
     get andando() { return !!viagem; }

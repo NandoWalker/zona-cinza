@@ -21,6 +21,21 @@
   let kmX = null;         // km da célula na horizontal, por linha (muda com a latitude)
   let kmY = 0, kmXmin = 0, vMax = 0;
   let custo = null, veio = null, fechado = null;
+  let mapaVelAtual = { ...VELOCIDADE_A_PE };
+
+  function aplicarRitmo() {
+    if (!grade) return;
+    const vel = CODIGOS.map((c) => Math.max(0, Number(mapaVelAtual[c]) || 0));
+    vMax = Math.max(0.1, ...vel);
+    const n = grade.length;
+    if (!ritmo) ritmo = new Float64Array(n);
+    for (let i = 0; i < n; i++) ritmo[i] = vel[grade[i]] > 0 ? 1 / vel[grade[i]] : Infinity;
+  }
+
+  function definirVelocidades(novoMapa) {
+    mapaVelAtual = { ...VELOCIDADE_A_PE, ...(novoMapa || {}) };
+    aplicarRitmo();
+  }
 
   async function carregar() {
     if (grade) return;
@@ -30,10 +45,7 @@
     grade = new Uint8Array(await new Response(fluxo).arrayBuffer());
     const n = T.larg * T.alt;
     if (grade.length !== n) throw new Error('Grade de terreno com tamanho errado');
-    const vel = CODIGOS.map((c) => VELOCIDADE_A_PE[c]);
-    vMax = Math.max(...vel);
-    ritmo = new Float64Array(n);
-    for (let i = 0; i < n; i++) ritmo[i] = vel[grade[i]] > 0 ? 1 / vel[grade[i]] : Infinity;
+    aplicarRitmo();
     kmY = T.celula / T.pxGrauY * KM_GRAU;
     kmX = new Float64Array(T.alt);
     kmXmin = Infinity;
@@ -205,5 +217,5 @@
     return { pontos: simples.map(({ lat, lon, h, km }) => ({ lat, lon, h, km })), km, horas: h, ajustado };
   }
 
-  globalThis.Terreno = { carregar, rota, terrenoEm, VELOCIDADE_A_PE };
+  globalThis.Terreno = { carregar, rota, terrenoEm, definirVelocidades, VELOCIDADE_A_PE };
 })();

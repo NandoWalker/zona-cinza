@@ -1,12 +1,5 @@
 // Inventário do personagem, limitado por PESO (kg) e não por espaços.
-// Usa o catálogo global ITENS (dados/itens.js) e altera barras via Status (status.js).
-//
-//   Inventario.iniciar()
-//   Inventario.abrir() / fechar() / alternar()
-//   Inventario.qtd(idOuNome)              -> quantidade possuída
-//   Inventario.adicionar(id, qtd, op?)    -> adiciona item (respeita limite de peso, salvo op.forcar)
-//   Inventario.remover(id, qtd)           -> remove até qtd; devolve quanto removeu
-//   Inventario.pesoAtual / pesoMaximo     -> kg atuais e limite máximo em kg
+// Gerencia itens, mochilas, equipamentos rápidos, desmontagem de peças e veículos da garagem.
 (function () {
   'use strict';
 
@@ -18,7 +11,7 @@
     mochila_expedicao: 50
   };
 
-  // Kit inicial provisório para teste (fácil de ajustar ou zerar depois).
+  // Kit inicial de sobrevivência ao chegar no Posto Dytiatky
   const ITENS_INICIAIS = {
     faca_silex: 1,
     silex: 2,
@@ -31,31 +24,31 @@
     graveto: 5
   };
 
-  // Efeitos ao consumir comidas, bebidas, remédios e ingredientes prontos (% nas barras).
+  // Efeitos ao consumir comidas, bebidas, remédios e ingredientes prontos (% nas barras e radiação).
   const EFEITOS_USO = {
     // bebidas
     agua_limpa: { agua: 35 },
     agua_destilada: { agua: 40 },
-    agua_suja: { agua: 25, vida: -8 },
-    cha_dente_leao: { agua: 35, cansaco: 10 },
+    agua_suja: { agua: 25, vida: -8, radiacao: 5 },
+    cha_dente_leao: { agua: 35, cansaco: 10, radiacao: -5 },
     kompot: { agua: 40, fome: 10, cansaco: 10 },
-    kvass: { agua: 45, cansaco: 15 },
-    licor_maca: { agua: 20, cansaco: 20 },
-    aguardente: { vida: -5, cansaco: 10 },
-    vinho: { agua: 15, cansaco: 15 },
-    uisque: { cansaco: 20 },
-    aqua_vitae: { vida: 25, cansaco: 30 },
+    kvass: { agua: 45, cansaco: 15, radiacao: -8 },
+    licor_maca: { agua: 20, cansaco: 20, radiacao: -15 },
+    aguardente: { vida: -5, cansaco: 10, radiacao: -25 },
+    vinho: { agua: 15, cansaco: 15, radiacao: -18 },
+    uisque: { cansaco: 20, radiacao: -35 },
+    aqua_vitae: { vida: 25, cansaco: 30, radiacao: -45 },
     // remédios
-    carvao_ativado: { vida: 5 },
+    carvao_ativado: { vida: 5, radiacao: -8 },
     bandagem_esteril: { vida: 15 },
     pomada_curativa: { vida: 25 },
-    pocao_desintoxicante: { vida: 10, agua: 10 },
+    pocao_desintoxicante: { vida: 10, agua: 10, radiacao: -25 },
     pocao_energizante: { agua: 25, cansaco: 75 },
     analgesico: { vida: 15, cansaco: 10 },
     antibioticos: { vida: 30 },
     estimulante: { cansaco: 75 },
     balsamo: { vida: 60 },
-    farmacos: { vida: 40, cansaco: 25 },
+    farmacos: { vida: 40, cansaco: 25, radiacao: -65 },
     // comidas
     carne_enlatada: { fome: 35, agua: 5 },
     carne_assada: { fome: 25 },
@@ -109,11 +102,13 @@
   };
 
   const bolsa = {};
-  const garagem = {}; // veículos montados, quebrados e carcaças (dados/veiculos.js) -> qtd
-  let mochila = null; // id da mochila equipada
+  const garagem = {}; // veículos montados, quebrados, carcaças e destroços -> qtd
+  const durVeiculos = {}; // idVeiculoMontado -> km equivalentes restantes
+  let mochila = null;
+  let veiculoAtivo = null;
+  let combAcum = 0; // acumulador fracionário de ml gastos na viagem
   const ouvintes = [];
 
-  // Mapa reverso: nome exato do item/veículo -> id
   let porNome = null, veicPorNome = null;
   function garanteMapaNomes() {
     if (porNome) return;
@@ -151,6 +146,13 @@
     return null;
   }
 
+  function durVeiculoAtual(vid) {
+    const v = globalThis.VEICULOS && VEICULOS[vid];
+    if (!v) return 0;
+    if (durVeiculos[vid] === undefined) durVeiculos[vid] = v.durMax;
+    return Math.max(0, Math.round(durVeiculos[vid]));
+  }
+
   function pesoAtual() {
     let total = 0;
     for (const id in bolsa) {
@@ -161,7 +163,11 @@
   }
 
   function pesoMaximo() {
-    return PESO_BASE + (mochila && BONUS_MOCHILA[mochila] ? BONUS_MOCHILA[mochila] : 0);
+    const bMoch = mochila && BONUS_MOCHILA[mochila] ? BONUS_MOCHILA[mochila] : 0;
+    const bPers = globalThis.Personagem && Personagem.bonusCargaKg ? Personagem.bonusCargaKg() : 0;
+    const v = veiculoAtivo && VEICULOS[veiculoAtivo] && durVeiculoAtual(veiculoAtivo) > 0 ? VEICULOS[veiculoAtivo] : null;
+    const bVeic = v ? (v.carga || 0) : 0;
+    return PESO_BASE + bMoch + bPers + bVeic;
   }
 
   function notificar() {
@@ -196,6 +202,7 @@
     const vid = resolverVeiculoId(idOuNome);
     if (vid) {
       garagem[vid] = (garagem[vid] || 0) + q;
+      if (VEICULOS[vid] && durVeiculos[vid] === undefined) durVeiculos[vid] = VEICULOS[vid].durMax;
       notificar();
       return q;
     }
@@ -247,7 +254,13 @@
       if (!garagem[vid]) return 0;
       const saiV = Math.min(q, garagem[vid]);
       garagem[vid] -= saiV;
-      if (garagem[vid] <= 0) delete garagem[vid];
+      if (garagem[vid] <= 0) {
+        delete garagem[vid];
+        if (veiculoAtivo === vid) {
+          veiculoAtivo = null;
+          if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
+        }
+      }
       notificar();
       return saiV;
     }
@@ -268,8 +281,42 @@
     if (!ef || !bolsa[id]) return false;
     remover(id, 1);
     Status.alterar(ef);
-    aviso(`Usou: ${ITENS[id].nome}`);
+    const buff = Status.ativarBuffComida(id);
+    aviso(`Usou: ${ITENS[id].nome}${buff ? ` · Efeito 24 h: ${buff.desc}` : ''}`);
     return true;
+  }
+
+  function filtrarAgua() {
+    if (!bolsa.filtro_agua || !bolsa.agua_suja) return;
+    remover('agua_suja', 1);
+    adicionar('agua_limpa', 1, { forcar: true });
+    if (Math.random() < 0.15) {
+      remover('filtro_agua', 1);
+      aviso('Filtrou 1x Água Limpa (o Filtro de Água desgastou e acabou).');
+    } else {
+      aviso('Filtrou 1x Água Suja em Água Limpa!');
+    }
+  }
+
+  function serrarPeca(idPeca) {
+    const def = globalThis.DESMONTAR_PECAS && DESMONTAR_PECAS[idPeca];
+    if (!def || !bolsa[idPeca]) return;
+    if (!globalThis.Personagem || !Personagem.encontrarFerramenta('Serra')) {
+      return aviso('Exige Serra de Metal na mochila para serrar peças.');
+    }
+    remover(idPeca, 1);
+    Personagem.usarFerramenta('Serra', 1);
+    if (globalThis.Tempo) Tempo.avancar(10);
+    const ganhos = [];
+    for (const s of def.sai) {
+      if (s.chance !== undefined && Math.random() > s.chance) continue;
+      const q = s.min + Math.floor(Math.random() * (s.max - s.min + 1));
+      if (q > 0) {
+        adicionar(s.item, q, { forcar: true });
+        ganhos.push(`${ITENS[s.item].nome} x${q}`);
+      }
+    }
+    aviso(`Serrou ${ITENS[idPeca].nome}: ${ganhos.join(', ')}.`);
   }
 
   function equiparMochila(id) {
@@ -283,7 +330,87 @@
     notificar();
   }
 
-  // ---------------------------------------------------------------- interface
+  // ---------------------------------------------------------------- Veículos montados
+  function equiparVeiculo(vid) {
+    if (!vid || veiculoAtivo === vid) {
+      if (veiculoAtivo && VEICULOS[veiculoAtivo]?.vel?.agua > 0 && globalThis.Terreno && globalThis.Viagem && Viagem.posicao) {
+        if (Terreno.terrenoEm(Viagem.posicao.lat, Viagem.posicao.lon) === 'agua') {
+          return aviso('Navegue até a margem antes de guardar a embarcação!');
+        }
+      }
+      veiculoAtivo = null;
+      combAcum = 0;
+      if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
+      aviso('Seguindo viagem a pé.');
+      notificar();
+      return;
+    }
+    if (!garagem[vid] || !VEICULOS[vid]) return;
+    veiculoAtivo = vid;
+    combAcum = 0;
+    durVeiculoAtual(vid);
+    if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
+    aviso(`Em uso: ${VEICULOS[vid].nome} (+${VEICULOS[vid].carga} kg).`);
+    notificar();
+  }
+
+  function pecaReparoVeiculo(vid) {
+    if (vid === 'jangada') return { item: 'tabua', qtd: 2, ferr: 'Machado' };
+    if (vid === 'bicicleta' || vid === 'bicicleta_carrinho') return { item: 'pecas_bicicleta', qtd: 1, ferr: 'Kit de Ferramentas' };
+    if (vid === 'motocicleta' || vid === 'carrinho_motorizado' || vid === 'barco_motor') return { item: 'pecas_moto', qtd: 2, ferr: 'Kit de Ferramentas' };
+    if (vid === 'mi8') return { item: bolsa.pecas_aviacao >= 3 ? 'pecas_aviacao' : 'pecas_automotivas', qtd: 4, ferr: 'Kit de Ferramentas' };
+    return { item: 'pecas_automotivas', qtd: 2, ferr: 'Kit de Ferramentas' };
+  }
+
+  function repararVeiculo(vid) {
+    const v = VEICULOS[vid];
+    if (!v || !garagem[vid]) return;
+    const dAt = durVeiculoAtual(vid);
+    if (dAt >= v.durMax) return aviso('Este veículo já está com 100% de integridade.');
+    const rep = pecaReparoVeiculo(vid);
+    if (qtd(rep.item) < rep.qtd) return aviso(`Exige ${ITENS[rep.item].nome} x${rep.qtd} para reparar.`);
+    if (globalThis.Personagem && !Personagem.encontrarFerramenta(rep.ferr)) {
+      return aviso(`Exige ${rep.ferr} na mochila para reparar.`);
+    }
+    remover(rep.item, rep.qtd);
+    if (globalThis.Personagem) Personagem.usarFerramenta(rep.ferr, 2);
+    if (globalThis.Tempo) Tempo.avancar(25);
+    durVeiculos[vid] = Math.min(v.durMax, dAt + Math.round(v.durMax * 0.35));
+    if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
+    aviso(`${v.nome} reparado (${durVeiculoAtual(vid)}/${v.durMax} km).`);
+    notificar();
+  }
+
+  function gastarVeiculoKm(dKm) {
+    if (!veiculoAtivo || !VEICULOS[veiculoAtivo] || !(dKm > 0)) return { ok: true };
+    const v = VEICULOS[veiculoAtivo];
+    const mult = globalThis.Personagem && Personagem.multEconomiaMotor ? Personagem.multEconomiaMotor() : 1;
+
+    // Combustível
+    if (v.comb && v.mlKm > 0) {
+      combAcum += v.mlKm * mult * dKm;
+      const gastarMl = Math.floor(combAcum);
+      if (gastarMl >= 1) {
+        combAcum -= gastarMl;
+        const tirou = remover(v.comb, gastarMl);
+        if (tirou < gastarMl || qtd(v.comb) <= 0) {
+          if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
+          return { semCombustivel: true };
+        }
+      }
+    }
+
+    // Desgaste mecânico
+    durVeiculos[veiculoAtivo] = Math.max(0, (durVeiculos[veiculoAtivo] ?? v.durMax) - dKm * mult);
+    if (durVeiculos[veiculoAtivo] <= 0) {
+      if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
+      notificar();
+      return { quebrou: true };
+    }
+    return { ok: true };
+  }
+
+  // ---------------------------------------------------------------- Interface
   let raiz, caixa, aberto = false, catAtiva = 'todas', sel = null, msg = '';
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const kgTxt = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: v < 1 && v > 0 ? 2 : 1, maximumFractionDigits: 2 }) + ' kg';
@@ -297,10 +424,10 @@
   }
 
   function textoEfeito(ef) {
-    const nomes = { vida: 'Vida', fome: 'Fome', agua: 'Água', cansaco: 'Cansaço' };
+    const nomes = { vida: 'Vida', fome: 'Fome', agua: 'Água', cansaco: 'Cansaço', radiacao: 'Radiação' };
     return Object.entries(ef)
       .filter(([, v]) => v)
-      .map(([k, v]) => `${nomes[k]} ${v > 0 ? '+' + v : v}%`)
+      .map(([k, v]) => `${nomes[k]} ${v > 0 ? '+' + v : v}${k === 'radiacao' ? ' rad' : '%'}`)
       .join(' · ');
   }
 
@@ -316,7 +443,6 @@
     const pct = Math.min(100, Math.round((pAtual / pMax) * 100));
     const excesso = pAtual > pMax + 1e-6;
 
-    // contagem por categoria
     const contCat = {};
     let totalTipos = 0;
     for (const id in bolsa) {
@@ -339,9 +465,9 @@
       sel = ids[0] || null;
     }
 
-    const mochTxt = mochila && ITENS[mochila]
-      ? `Mochila: ${esc(ITENS[mochila].nome)} (+${BONUS_MOCHILA[mochila]} kg)`
-      : 'Sem mochila equipada';
+    const eqPers = globalThis.Personagem ? Personagem.equipados : {};
+    const mochTxt = (mochila && ITENS[mochila] ? `Mochila: ${esc(ITENS[mochila].nome)} (+${BONUS_MOCHILA[mochila]} kg)` : 'Sem mochila') +
+      (veiculoAtivo && VEICULOS[veiculoAtivo] ? ` · Veículo: ${esc(VEICULOS[veiculoAtivo].nome)} (+${VEICULOS[veiculoAtivo].carga} kg)` : '');
 
     let abas = `<button class="inv-aba${catAtiva === 'todas' ? ' sel' : ''}" data-cat="todas">Todos (${totalTipos})</button>`;
     for (const c in CATEGORIAS_ITENS) {
@@ -358,8 +484,9 @@
     } else if (ehAbaVeic) {
       for (const vid of ids) {
         const v = infoVeiculo(vid);
+        const emUso = veiculoAtivo === vid ? ' <span class="inv-tag">[em uso]</span>' : '';
         listaHtml += `<button class="inv-item${vid === sel ? ' sel' : ''}" data-item="${vid}">` +
-          `<span class="inv-inome">${esc(v ? v.nome : vid)}</span>` +
+          `<span class="inv-inome">${esc(v ? v.nome : vid)}${emUso}</span>` +
           `<span class="inv-iqtd">x${garagem[vid]}</span>` +
           `<span class="inv-ipeso">${esc(v ? v.tipo : '')}</span>` +
           `</button>`;
@@ -367,7 +494,8 @@
     } else {
       for (const id of ids) {
         const it = ITENS[id], n = bolsa[id];
-        const eq = mochila === id ? ' <span class="inv-tag">[equipada]</span>' : '';
+        const estaVestido = mochila === id || Object.values(eqPers).includes(id);
+        const eq = estaVestido ? ' <span class="inv-tag">[equipado]</span>' : '';
         listaHtml += `<button class="inv-item${id === sel ? ' sel' : ''}" data-item="${id}">` +
           `<span class="inv-inome">${esc(it.nome)}${eq}</span>` +
           `<span class="inv-iqtd">${qtdTxt(it, n)}</span>` +
@@ -380,33 +508,71 @@
     if (ehAbaVeic && sel && garagem[sel]) {
       const v = infoVeiculo(sel);
       detHtml = `<h3>${esc(v ? v.nome : sel)}</h3>` +
-        `<div class="bp-sub">Veículo (${esc(v ? v.tipo : 'veículo')})</div>` +
-        `<div class="bp-linhas"><div><span>Quantidade</span><b>x${garagem[sel]}</b></div></div>` +
-        (v && v.obs ? `<p class="bp-obs">${esc(v.obs)}</p>` : '');
+        `<div class="bp-sub">Categoria: ${esc(v ? v.tipo : 'veículo')}</div>` +
+        `<div class="bp-linhas">` +
+        `<div><span>Quantidade</span><b>x${garagem[sel]}</b></div>`;
+      if (v && v.tipo === 'montado') {
+        const dAt = durVeiculoAtual(sel);
+        const rep = pecaReparoVeiculo(sel);
+        detHtml +=
+          `<div><span>Bônus de Carga</span><b>+${v.carga.toLocaleString('pt-BR')} kg</b></div>` +
+          `<div><span>Velocidade Estrada / Campo</span><b>${v.vel.estrada} / ${v.vel.campo} km/h</b></div>` +
+          `<div><span>Floresta / Pântano / Água</span><b>${v.vel.floresta} / ${v.vel.pantano} / ${v.vel.agua > 0 ? v.vel.agua + ' km/h (navega)' : 'bloqueado'}</b></div>` +
+          `<div><span>Combustível</span><b>${v.comb ? `${ITENS[v.comb].nome} (${v.mlKm} ml/km · estoque ${qtd(v.comb).toLocaleString('pt-BR')} ml)` : 'Não consome combustível'}</b></div>` +
+          `<div><span>Integridade</span><b>${dAt} / ${v.durMax} km</b></div>` +
+          `</div>` +
+          `<div class="inv-acoes">` +
+            `<button class="bp-acao" data-eqveic="${sel}">${veiculoAtivo === sel ? 'Guardar Veículo (ir a pé)' : 'Usar Veículo na Viagem'}</button>` +
+            (dAt < v.durMax ? `<button class="inv-btn-sec" data-repveic="${sel}">Reparar (${ITENS[rep.item].nome} x${rep.qtd} + ${rep.ferr})</button>` : '') +
+          `</div>`;
+      } else {
+        detHtml += `</div>` + (v && v.obs ? `<p class="bp-obs">${esc(v.obs)}</p>` : `<p class="bp-obs">Chassi ou carcaça usado como base nas receitas de veículos da Bancada de Trabalho.</p>`);
+      }
     } else if (sel && bolsa[sel]) {
       const it = ITENS[sel], n = bolsa[sel], ef = EFEITOS_USO[sel];
+      const buffDef = globalThis.Status && Status.BUFFS_COMIDA[sel];
+      const slotPers = globalThis.Personagem && Personagem.slotDoItem(sel);
+      const dMx = globalThis.Personagem ? Personagem.durMaxItem(sel) : 0;
+
       detHtml = `<h3>${esc(it.nome)}</h3>` +
         `<div class="bp-sub">${esc(CATEGORIAS_ITENS[it.cat] || it.cat)}</div>` +
         `<div class="bp-linhas">` +
         `<div><span>Quantidade</span><b>${qtdTxt(it, n)}</b></div>` +
         `<div><span>Peso unitário</span><b>${kgTxt(it.peso)} / ${it.un}</b></div>` +
         `<div><span>Peso total</span><b>${kgTxt(it.peso * n)}</b></div>` +
+        (dMx > 0 ? `<div><span>Durabilidade atual</span><b>${Personagem.durAtual(sel)} / ${dMx} usos</b></div>` : '') +
         (it.grupo ? `<div><span>Tipo de ferramenta</span><b>${esc(it.grupo)}</b></div>` : '') +
         (it.cat === 'mochila' && BONUS_MOCHILA[sel] ? `<div><span>Bônus de carga</span><b>+${BONUS_MOCHILA[sel]} kg</b></div>` : '') +
+        (slotPers === 'arma' && globalThis.DADOS_ARMAS?.[sel] ? `<div><span>Combate</span><b>Dano ${DADOS_ARMAS[sel].dano[0]}–${DADOS_ARMAS[sel].dano[1]} · Alcance ${DADOS_ARMAS[sel].alcance} · ${DADOS_ARMAS[sel].pa} PA</b></div>` : '') +
+        (slotPers === 'roupa' && globalThis.DADOS_ROUPAS?.[sel] ? `<div><span>Proteção</span><b>Blindagem ${DADOS_ROUPAS[sel].blindagem} · Rad -${Math.round(DADOS_ROUPAS[sel].rad * 100)}%</b></div>` : '') +
+        (slotPers === 'mascara' && globalThis.DADOS_MASCARAS?.[sel] ? `<div><span>Filtragem</span><b>Radiação -${Math.round(DADOS_MASCARAS[sel].rad * 100)}%</b></div>` : '') +
+        (slotPers === 'iluminacao' && globalThis.DADOS_LUZ?.[sel] ? `<div><span>Iluminação</span><b>Busca +${Math.round(DADOS_LUZ[sel].bonus * 100)}%</b></div>` : '') +
         (ef ? `<div><span>Efeito ao usar</span><b>${esc(textoEfeito(ef))}</b></div>` : '') +
+        (buffDef ? `<div><span>Efeito 24 h</span><b>${esc(buffDef.desc)}</b></div>` : '') +
         `</div>`;
 
       detHtml += '<div class="inv-acoes">';
       if (ef) {
         detHtml += `<button class="bp-acao" data-usar="${sel}">Usar / Consumir (1)</button>`;
       }
+      if (sel === 'filtro_agua' && bolsa.agua_suja > 0) {
+        detHtml += `<button class="bp-acao" data-filtrar="1">Purificar 1x Água Suja (tem ${bolsa.agua_suja})</button>`;
+      }
       if (it.cat === 'mochila' && BONUS_MOCHILA[sel]) {
         const eq = mochila === sel;
         detHtml += `<button class="bp-acao" data-equipar="${sel}">${eq ? 'Desequipar mochila' : 'Equipar mochila'}</button>`;
       }
+      if (slotPers) {
+        const eq = eqPers[slotPers] === sel;
+        detHtml += `<button class="bp-acao" data-eqpers="${sel}">${eq ? 'Desequipar' : 'Equipar no Personagem'}</button>`;
+      }
+      if (globalThis.DESMONTAR_PECAS && DESMONTAR_PECAS[sel]) {
+        detHtml += `<button class="inv-btn-sec" data-serrarpeca="${sel}">Serrar Peça em Metais (Serra de Metal)</button>`;
+      }
+      const loteLargar = it.un === 'ml' ? Math.min(n, 500) : it.un === 'g' ? Math.min(n, 100) : 1;
       detHtml += `<div class="inv-largar">` +
-        `<button class="inv-btn-sec" data-largar1="${sel}">Largar ${it.un === 'un' ? '1' : '1 ' + it.un}</button>` +
-        (n > 1 ? `<button class="inv-btn-sec perigo" data-largartudo="${sel}">Largar tudo (${qtdTxt(it, n)})</button>` : '') +
+        `<button class="inv-btn-sec" data-largar1="${sel}">Largar ${qtdTxt(it, loteLargar)}</button>` +
+        (n > loteLargar ? `<button class="inv-btn-sec perigo" data-largartudo="${sel}">Largar tudo (${qtdTxt(it, n)})</button>` : '') +
         `</div></div>`;
     }
     if (msg) detHtml += `<div class="inv-msg">${esc(msg)}</div>`;
@@ -426,7 +592,8 @@
 
   function abrir() {
     if (aberto) return;
-    if (globalThis.Acampamento && Acampamento.aberto) Acampamento.fechar();
+    if (globalThis.fecharMenus) globalThis.fecharMenus('inventario');
+    else if (globalThis.Acampamento && Acampamento.aberto) Acampamento.fechar();
     aberto = true;
     msg = '';
     raiz.hidden = false;
@@ -441,7 +608,7 @@
     aberto = false;
     raiz.hidden = true;
     document.body.classList.remove('inv-aberto');
-    if (!(globalThis.Acampamento && Acampamento.aberto)) Viagem.pausar(false);
+    if (!globalThis.algumMenuAberto || !globalThis.algumMenuAberto()) Viagem.pausar(false);
     marcaBotao();
   }
 
@@ -468,17 +635,29 @@
       if (b.dataset.cat) { catAtiva = b.dataset.cat; return desenhar(); }
       if (b.dataset.item) { sel = b.dataset.item; return desenhar(); }
       if (b.dataset.usar) return usar(b.dataset.usar);
+      if (b.dataset.filtrar) return filtrarAgua();
       if (b.dataset.equipar) return equiparMochila(b.dataset.equipar);
+      if (b.dataset.eqpers && globalThis.Personagem) {
+        Personagem.equipar(b.dataset.eqpers);
+        return desenhar();
+      }
+      if (b.dataset.serrarpeca) return serrarPeca(b.dataset.serrarpeca);
+      if (b.dataset.eqveic) return equiparVeiculo(b.dataset.eqveic);
+      if (b.dataset.repveic) return repararVeiculo(b.dataset.repveic);
       if (b.dataset.largar1) {
-        const nome = ITENS[b.dataset.largar1]?.nome || '';
-        remover(b.dataset.largar1, 1);
-        return aviso(`Largou 1x ${nome}.`);
+        const id = b.dataset.largar1, it = ITENS[id];
+        if (!it) return;
+        const q = it.un === 'ml' ? Math.min(bolsa[id] || 0, 500) : it.un === 'g' ? Math.min(bolsa[id] || 0, 100) : 1;
+        const rem = remover(id, q);
+        if (rem > 0 && globalThis.Procurar) Procurar.depositarNoLocalAtual(id, rem);
+        return aviso(`Largou ${qtdTxt(it, rem)} de ${it.nome} no local.`);
       }
       if (b.dataset.largartudo) {
-        const id = b.dataset.largartudo;
-        const nome = ITENS[id]?.nome || '';
-        remover(id, bolsa[id] || 0);
-        return aviso(`Largou tudo: ${nome}.`);
+        const id = b.dataset.largartudo, it = ITENS[id];
+        const q = bolsa[id] || 0;
+        const rem = remover(id, q);
+        if (rem > 0 && globalThis.Procurar) Procurar.depositarNoLocalAtual(id, rem);
+        return aviso(`Largou tudo: ${it?.nome || ''} (fica no local por 30 dias).`);
       }
     });
 
@@ -490,12 +669,14 @@
   globalThis.Inventario = {
     PESO_BASE, BONUS_MOCHILA, EFEITOS_USO,
     iniciar, abrir, fechar, alternar,
-    qtd, adicionar, remover, podeAdicionar, resolverId, resolverVeiculoId, infoVeiculo, equiparMochila,
+    qtd, adicionar, remover, podeAdicionar, resolverId, resolverVeiculoId, infoVeiculo,
+    equiparMochila, equiparVeiculo, durVeiculoAtual, gastarVeiculoKm,
     ouvir(f) { ouvintes.push(f); },
     get pesoAtual() { return pesoAtual(); },
     get pesoMaximo() { return pesoMaximo(); },
     get sobrecarregado() { return pesoAtual() > pesoMaximo() + 1e-6; },
     get mochila() { return mochila; },
+    get veiculoAtivo() { return veiculoAtivo; },
     get aberto() { return aberto; },
     get itens() { return { ...bolsa }; },
     get veiculos() { return { ...garagem }; }

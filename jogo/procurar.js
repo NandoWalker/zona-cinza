@@ -1,0 +1,763 @@
+// Sistema de Busca (Procurar):
+//   - Em cidades/vilas/aldeias: gera Rua + prédios clicáveis fixos por semente do local
+//   - Em locais de estrutura única (posto, hospital, usina, riacho...): abre direto o local
+//   - Em mapa aberto: coleta de recursos do bioma atual (floresta, campo, pântano, estrada, água)
+//   - Luz e escuridão ("Muito escuro" sem luz em interiores ou à noite; gasta 1 uso da luz por busca)
+//   - Radiação por hora (maior em cidades grandes e Zona; +75% mais rápida dentro dos prédios)
+//   - Bloqueios por ferramenta (mostra a recompensa antes de abrir)
+//   - Desmontagem em etapas de veículos quebrados (0: drenar tanque, 1: desmontar, 2: serrar carcaça)
+//   - Itens no chão somem após 30 dias; prédios vazios ficam esgotados (locais especiais resetam em 28 dias)
+(function () {
+  'use strict';
+
+  const RAIO_LOCAL_KM = 0.48;
+  const DIAS_RESET_ESPECIAL = 28;
+  const DIAS_SUMIR_CHAO = 30;
+  const KM_GRAU = 111.195;
+
+  // Estado persistente por chave de local/bioma
+  const estadosLocais = {}; // chave -> { areas: [...], chao: { idItem: { qtd, dia } }, ultimoResetDia }
+  let raiz, caixa, aberto = false;
+  let chaveAtiva = null, idxArea = 0, msg = '', msgErro = false;
+
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const diaAtual = () => (globalThis.Tempo ? Math.floor(Tempo.minutos / 1440) + 1 : 1);
+  const ehNoite = () => {
+    if (!globalThis.Tempo) return false;
+    const minDia = ((Math.floor(Tempo.minutos) % 1440) + 1440) % 1440;
+    return minDia < 360 || minDia >= 1230; // antes das 06:00 ou após 20:30
+  };
+
+  function distKm(lat1, lon1, lat2, lon2) {
+    const dy = (lat2 - lat1) * KM_GRAU;
+    const dx = (lon2 - lon1) * Math.cos(((lat1 + lat2) / 2) * Math.PI / 180) * KM_GRAU;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+
+  function localMaisProximo(pos) {
+    if (!pos || !globalThis.LOCAIS) return null;
+    let melhor = null, menor = RAIO_LOCAL_KM;
+    for (const l of LOCAIS) {
+      const d = distKm(pos.lat, pos.lon, l.lat, l.lon);
+      if (d <= menor) { menor = d; melhor = l; }
+    }
+    return melhor;
+  }
+
+  function aviso(txt, erro) {
+    msg = txt || '';
+    msgErro = !!erro;
+  }
+
+  function qtdTxt(id, n) {
+    const it = ITENS[id];
+    if (!it) return 'x' + n;
+    return it.un === 'ml' ? `${n.toLocaleString('pt-BR')} ml`
+         : it.un === 'g'  ? `${n.toLocaleString('pt-BR')} g`
+         : `x${n.toLocaleString('pt-BR')}`;
+  }
+
+  // ---------------------------------------------------------------- Geração determinística do local / cidade
+  function criarVeiculosSeed(listaVeic, rng, prefixo) {
+    const out = [];
+    if (!listaVeic) return out;
+    let n = 0;
+    for (const v of listaVeic) {
+      if (rng() < v.chance) {
+        const ehDestroco = !!(globalThis.DESTROCOS && DESTROCOS[v.id]);
+        const defQ = globalThis.VEICULOS_QUEBRADOS && VEICULOS_QUEBRADOS[v.id];
+        const temComb = !!(defQ && defQ.tanque && rng() < (defQ.tanque.chance || 0.5));
+        out.push({
+          uid: `${prefixo}_v${++n}`,
+          id: v.id,
+          estado: ehDestroco ? 'destroco' : 'quebrado',
+          temTanque: temComb,
+          tanqueDrenado: !temComb
+        });
+        if (out.length >= 3) break;
+      }
+    }
+    return out;
+  }
+
+  function criarBloqueioSeed(bloqueios, tabelaLoot, rng) {
+    if (!bloqueios || !bloqueios.length || !tabelaLoot || !tabelaLoot.length) return null;
+    for (const b of bloqueios) {
+      if (rng() < b.chance) {
+        // Sorteia 2 a 3 recompensas melhores da tabela para ficarem visíveis atrás do bloqueio
+        const candidatos = tabelaLoot.slice().sort((a, c) => a.chance - c.chance);
+        const rec = [];
+        for (let i = 0; i < candidatos.length && rec.length < 3; i++) {
+          if (rng() < 0.65 || i === 0) {
+            const [mn, mx] = candidatos[i].qtd;
+            const q = mn + Math.floor(rng() * (mx - mn + 1));
+            rec.push({ item: candidatos[i].item, qtd: Math.max(1, q) });
+          }
+        }
+        if (!rec.length) return null;
+        return { ferramenta: b.ferramenta, texto: b.texto, aberto: false, recompensa: rec };
+      }
+    }
+    return null;
+  }
+
+  function construirEstadoLocal(local, pos) {
+    if (local) {
+      const chave = 'loc:' + local.id;
+      const t = TIPOS_LOCAIS[local.tipo];
+      const u = globalThis.LOCAIS_UNICOS && LOCAIS_UNICOS[local.id];
+      const ehEspecial = !!(u?.especial || t?.especial);
+      let est = estadosLocais[chave];
+
+      if (est) {
+        limparChaoVencido(est);
+        if (ehEspecial && diaAtual() - est.ultimoResetDia >= DIAS_RESET_ESPECIAL) {
+          delete estadosLocais[chave];
+          est = null;
+          if (globalThis.Diario) Diario.registrar(`${local.nome}: recursos da Zona se renovaram.`, 'saque');
+        }
+      }
+      if (est) return { chave, est, local, tipo: t, unico: u };
+
+      const rng = Loot.rngSemente(Loot.hash('vostok:' + local.id + ':' + diaAtual()));
+      const radBase = (u?.radiacao !== undefined ? u.radiacao : (t.radiacao || 0)) + (local.zona && !u ? 6 : 0);
+      const areas = [];
+
+      if (t.assentamento) {
+        // 1. Rua da cidade
+        const ruaDef = PREDIOS_CIDADE.rua;
+        areas.push({
+          id: 'rua',
+          nome: 'Rua e Calçadas',
+          icone: ruaDef.icone,
+          aberto: true,
+          tempoMin: ruaDef.tempoMin,
+          perigo: ruaDef.perigo,
+          inimigos: ruaDef.inimigos,
+          loot: ruaDef.loot,
+          buscasFeitas: 0,
+          buscasMax: 2,
+          veiculos: criarVeiculosSeed(u?.veiculos || ruaDef.veiculos, rng, 'rua'),
+          bloqueio: null
+        });
+
+        // 2. Marco especial se for cidade única
+        if (u && u.loot && u.loot.length) {
+          areas.push({
+            id: 'marco_unico',
+            nome: `Setor Central — ${local.nome}`,
+            icone: '☢️',
+            aberto: false,
+            tempoMin: 30,
+            perigo: (t.perigo || 0.25) + 0.1,
+            inimigos: ['bandido_armado', 'mercenario', 'mutante_zona'],
+            loot: u.loot,
+            buscasFeitas: 0,
+            buscasMax: 3,
+            veiculos: criarVeiculosSeed(u.veiculos, rng, 'marco'),
+            bloqueio: criarBloqueioSeed([{ ferramenta: 'Gazua', texto: 'Depósito especial trancado', chance: 0.55 }], u.loot, rng)
+          });
+        }
+
+        // 3. Prédios clicáveis da cidade
+        const qtdP = u?.qtdPredios || t.qtdPredios || 5;
+        const pool = t.prediosPool || ['casa_intacta', 'ruinas', 'garagem_oficina'];
+        const contTipo = {};
+        for (let i = 0; i < qtdP; i++) {
+          const pid = pool[(i + Math.floor(rng() * pool.length)) % pool.length];
+          const pDef = PREDIOS_CIDADE[pid];
+          contTipo[pid] = (contTipo[pid] || 0) + 1;
+          const sufixo = qtdP > 5 ? ` #${contTipo[pid]}` : (contTipo[pid] > 1 ? ` #${contTipo[pid]}` : '');
+          areas.push({
+            id: `${pid}_${i}`,
+            tipoPredio: pid,
+            nome: pDef.nome + sufixo,
+            icone: pDef.icone,
+            aberto: !!pDef.aberto,
+            tempoMin: pDef.tempoMin || 20,
+            perigo: pDef.perigo || t.perigo || 0.18,
+            inimigos: pDef.inimigos || ['rato_mutante', 'saqueador'],
+            loot: pDef.loot,
+            buscasFeitas: 0,
+            buscasMax: 1 + (rng() < 0.55 ? 1 : 0) + (qtdP >= 11 && rng() < 0.35 ? 1 : 0),
+            veiculos: criarVeiculosSeed(pDef.veiculos, rng, `p${i}`),
+            bloqueio: criarBloqueioSeed(pDef.bloqueios, pDef.loot, rng)
+          });
+        }
+      } else {
+        // Local de estrutura única (posto, hospital, base militar, usina, riacho, fazenda...)
+        const tabLoot = Loot.tabelaDoLocal(local);
+        const fonteAgua = t.grupo === 'agua';
+        areas.push({
+          id: 'principal',
+          nome: local.nome,
+          icone: t.grupo === 'agua' ? '💧' : t.grupo === 'radiacao' ? '☢️' : t.grupo === 'militar' ? '🛡️' : '🏚️',
+          aberto: !!(u?.aberto ?? t.aberto),
+          tempoMin: fonteAgua ? 15 : 25,
+          perigo: u?.perigo ?? t.perigo ?? 0.18,
+          inimigos: t.inimigos || ['cao_selvagem', 'saqueador'],
+          loot: tabLoot,
+          buscasFeitas: 0,
+          buscasMax: fonteAgua ? 999 : (ehEspecial ? 4 : 3),
+          infinito: fonteAgua,
+          veiculos: criarVeiculosSeed(u?.veiculos || t.veiculos, rng, 'loc'),
+          bloqueio: criarBloqueioSeed(t.bloqueios, tabLoot, rng)
+        });
+      }
+
+      est = {
+        titulo: local.nome,
+        subtitulo: t.nome + (local.zona ? ' · Zona de Exclusão' : ''),
+        assentamento: !!t.assentamento,
+        especial: ehEspecial,
+        radBase,
+        areas,
+        chao: {},
+        ultimoResetDia: diaAtual()
+      };
+      estadosLocais[chave] = est;
+      return { chave, est, local, tipo: t, unico: u };
+    }
+
+    // Mapa aberto: coleta no bioma atual
+    const codTerreno = (globalThis.Terreno && pos && Terreno.terrenoEm(pos.lat, pos.lon)) || 'campo';
+    const bioma = BIOMAS_COLETA[codTerreno] || BIOMAS_COLETA.campo;
+    const gx = pos ? Math.round(pos.lon * 40) : 0;
+    const gy = pos ? Math.round(pos.lat * 40) : 0;
+    const chave = `bio:${codTerreno}:${gy}:${gx}`;
+    let est = estadosLocais[chave];
+    if (est) {
+      limparChaoVencido(est);
+      if (diaAtual() - est.ultimoResetDia >= DIAS_RESET_ESPECIAL) {
+        delete estadosLocais[chave];
+        est = null;
+      }
+    }
+    if (!est) {
+      est = {
+        titulo: bioma.nome,
+        subtitulo: 'Mapa Aberto · Coleta Natural',
+        assentamento: false,
+        bioma: true,
+        radBase: 0,
+        areas: [{
+          id: 'bioma',
+          nome: bioma.nome,
+          icone: bioma.icone,
+          aberto: true,
+          tempoMin: bioma.tempoMin || 20,
+          perigo: bioma.perigo || 0.14,
+          inimigos: bioma.inimigos || ['lobo', 'javali'],
+          loot: bioma.loot,
+          buscasFeitas: 0,
+          buscasMax: codTerreno === 'agua' ? 999 : 3,
+          infinito: codTerreno === 'agua',
+          veiculos: [],
+          bloqueio: null
+        }],
+        chao: {},
+        ultimoResetDia: diaAtual()
+      };
+      estadosLocais[chave] = est;
+    }
+    return { chave, est, local: null, bioma };
+  }
+
+  function limparChaoVencido(est) {
+    const hoje = diaAtual();
+    for (const id in est.chao) {
+      if (hoje - est.chao[id].dia >= DIAS_SUMIR_CHAO) delete est.chao[id];
+    }
+  }
+
+  function adicionarAoChao(est, idItem, qtd) {
+    if (!ITENS[idItem] || !(qtd > 0)) return;
+    if (!est.chao[idItem]) est.chao[idItem] = { qtd: 0, dia: diaAtual() };
+    est.chao[idItem].qtd += qtd;
+    est.chao[idItem].dia = diaAtual();
+  }
+
+  // Usado também quando o jogador larga itens do Inventário estando num local
+  function depositarNoLocalAtual(idItem, qtd) {
+    if (!Viagem.posicao) return;
+    const ctx = contextoAtual();
+    if (ctx && ctx.est) adicionarAoChao(ctx.est, idItem, qtd);
+  }
+
+  function contextoAtual() {
+    const pos = Viagem.posicao;
+    const loc = localMaisProximo(pos);
+    return construirEstadoLocal(loc, pos);
+  }
+
+  function radiacaoHoraArea(est, area) {
+    const base = est.radBase || 0;
+    if (base <= 0) return 0;
+    return area.aberto ? base : Math.round(base * 1.75);
+  }
+
+  function precisaDeLuz(area) {
+    return !area.aberto || ehNoite();
+  }
+
+  // Verifica se o jogador possui a ferramenta ou consumível exigido por um bloqueio
+  function checarRequisitoBloqueio(ferr) {
+    if (ferr === 'Gazua') return { ok: Inventario.qtd('gazua') >= 1, tipo: 'consumivel', id: 'gazua', qtd: 1, rotulo: 'Gazua x1' };
+    if (ferr === 'Herbicida') return { ok: Inventario.qtd('herbicida') >= 1, tipo: 'consumivel', id: 'herbicida', qtd: 1, rotulo: 'Herbicida x1' };
+    if (ferr === 'Explosivo Plástico') {
+      if (Inventario.qtd('explosivo_plastico') >= 1) return { ok: true, tipo: 'consumivel', id: 'explosivo_plastico', qtd: 1, rotulo: 'Explosivo Plástico x1' };
+      return { ok: Inventario.qtd('granada_polvora') >= 2, tipo: 'consumivel', id: 'granada_polvora', qtd: 2, rotulo: 'Explosivo Plástico x1 (ou Granada x2)' };
+    }
+    if (ferr === 'Fogo') {
+      if (Inventario.qtd('molotov') >= 1) return { ok: true, tipo: 'consumivel', id: 'molotov', qtd: 1, rotulo: 'Tocha/Fósforos ou Molotov' };
+      const temTocha = Inventario.qtd('tocha') >= 1 && Inventario.qtd('fosforos') >= 1;
+      return { ok: temTocha, tipo: 'fogo_tocha', rotulo: 'Tocha + Fósforos x1' };
+    }
+    const idFerr = Personagem.encontrarFerramenta(ferr);
+    return { ok: !!idFerr, tipo: 'ferramenta', chave: ferr, id: idFerr, rotulo: ferr };
+  }
+
+  // ---------------------------------------------------------------- Ações de Busca, Bloqueio e Desmontagem
+  function executarVasculhar() {
+    const { est } = contextoAtual();
+    const area = est.areas[idxArea] || est.areas[0];
+    if (!area) return;
+    if (!Status.podeAgir()) return aviso('Sem energia ou vida suficiente para vasculhar. Descanse ou alimente-se.', true);
+    if (!area.infinito && area.buscasFeitas >= area.buscasMax) return aviso('Este local já foi completamente vasculhado.', true);
+
+    const exigeLuz = precisaDeLuz(area);
+    const luzId = Personagem.equipados.iluminacao;
+    if (exigeLuz && !luzId) {
+      return aviso('Muito escuro! Equipe uma Tocha, Vela ou Lanterna para vasculhar.', true);
+    }
+
+    const min = area.tempoMin || 20;
+    const horas = min / 60;
+    Tempo.avancar(min);
+    Status.gastar('vasculhar', horas);
+    const radGanho = Status.adicionarRadiacao(radiacaoHoraArea(est, area) * horas);
+
+    if (luzId && (exigeLuz || !area.aberto)) {
+      Personagem.gastarDurabilidade(luzId, 1);
+    }
+
+    area.buscasFeitas++;
+
+    // Chance de encontro hostil conforme o perigo do local
+    if (globalThis.Combate && area.perigo > 0 && Math.random() < area.perigo * 0.55) {
+      const pool = area.inimigos && area.inimigos.length ? area.inimigos : ['saqueador'];
+      const inimigoId = pool[Math.floor(Math.random() * pool.length)];
+      if (globalThis.Diario) Diario.registrar(`Emboscada ao vasculhar ${area.nome} (${est.titulo})!`, 'combate');
+      fechar();
+      const localComb = area.nome.includes(est.titulo) ? area.nome : `${area.nome} — ${est.titulo}`;
+      Combate.iniciar(inimigoId, { localNome: localComb });
+      return;
+    }
+
+    const multChance = Math.max(0.25, 1 + Personagem.bonusBusca());
+    let multQtd = est.bioma ? Personagem.multColetaNatureza() : 1;
+    // Vara de pesca melhora captura de peixe em rios/lagos
+    const tabelaAjustada = area.loot.map((l) => {
+      if (l.item === 'peixe_fresco' && Inventario.qtd('vara_pesca') > 0) {
+        return { ...l, chance: Math.min(0.95, l.chance + 0.35) };
+      }
+      if (l.item === 'tronco' && !Personagem.encontrarFerramenta('Machado')) {
+        return { ...l, chance: l.chance * 0.25 };
+      }
+      return l;
+    });
+
+    const achados = Loot.sortear(tabelaAjustada, { multChance, multQtd });
+    for (const a of achados) adicionarAoChao(est, a.item, a.qtd);
+
+    const xpGanho = 12 + achados.length * 6 + (est.radBase >= 10 ? 12 : 0);
+    Personagem.ganharXP(xpGanho, 'vasculhar');
+
+    if (achados.length) {
+      const resumo = achados.slice(0, 4).map((a) => `${ITENS[a.item].nome} (${qtdTxt(a.item, a.qtd)})`).join(', ');
+      aviso(`Encontrou: ${resumo}${achados.length > 4 ? ` e +${achados.length - 4}` : ''}${radGanho > 0.5 ? ` · +${radGanho.toFixed(1)} rad` : ''}.`, false);
+      if (globalThis.Diario) Diario.registrar(`Vasculhou ${area.nome} (${est.titulo}): ${achados.length} tipo(s) de item.`, 'saque');
+    } else {
+      aviso(`Vasculhou por ${min} min, mas nada aproveitável apareceu${radGanho > 0.5 ? ` (+${radGanho.toFixed(1)} rad)` : ''}.`, true);
+    }
+    desenhar();
+  }
+
+  function executarDesbloquear() {
+    const { est } = contextoAtual();
+    const area = est.areas[idxArea] || est.areas[0];
+    if (!area || !area.bloqueio || area.bloqueio.aberto) return;
+    if (!Status.podeAgir()) return aviso('Sem energia suficiente para forçar passagem.', true);
+    const req = checarRequisitoBloqueio(area.bloqueio.ferramenta);
+    if (!req.ok) return aviso(`Falta ${req.rotulo} para abrir este bloqueio.`, true);
+
+    if (req.tipo === 'consumivel') Inventario.remover(req.id, req.qtd);
+    else if (req.tipo === 'fogo_tocha') {
+      Inventario.remover('fosforos', 1);
+      Personagem.gastarDurabilidade('tocha', 1);
+    } else {
+      Personagem.usarFerramenta(req.chave, 2);
+    }
+
+    Tempo.avancar(15);
+    Status.gastar('trabalhar', 0.25);
+    Status.adicionarRadiacao(radiacaoHoraArea(est, area) * 0.25);
+
+    area.bloqueio.aberto = true;
+    for (const r of area.bloqueio.recompensa) adicionarAoChao(est, r.item, r.qtd);
+    Personagem.ganharXP(35, 'arrombamento');
+    if (globalThis.Diario) Diario.registrar(`Desbloqueou "${area.bloqueio.texto}" em ${area.nome}.`, 'saque');
+    aviso('Bloqueio removido! Os itens foram liberados para coleta.', false);
+    desenhar();
+  }
+
+  // Desmontagem em etapas (0: drenar, 1: desmontar, 2: serrar carcaça) + recolher chassi
+  function drenarVeiculo(uid) {
+    const { est } = contextoAtual();
+    const area = est.areas[idxArea] || est.areas[0];
+    const v = area?.veiculos?.find((x) => x.uid === uid);
+    if (!v || v.tanqueDrenado) return;
+    const def = VEICULOS_QUEBRADOS[v.id];
+    if (!def || !def.tanque) return;
+    if (!Status.podeAgir()) return aviso('Cansaço em 0%: descanse antes.', true);
+
+    Tempo.avancar(10);
+    Status.gastar('trabalhar', 10 / 60);
+    Status.adicionarRadiacao(radiacaoHoraArea(est, area) * (10 / 60));
+    v.tanqueDrenado = true;
+
+    const qtd = def.tanque.min + Math.floor(Math.random() * (def.tanque.max - def.tanque.min + 1));
+    adicionarAoChao(est, def.tanque.item, qtd);
+    Personagem.ganharXP(15, 'drenar');
+    aviso(`Drenou ${qtdTxt(def.tanque.item, qtd)} de ${ITENS[def.tanque.item].nome} do tanque!`, false);
+    desenhar();
+  }
+
+  function desmontarVeiculo(uid) {
+    const { est } = contextoAtual();
+    const area = est.areas[idxArea] || est.areas[0];
+    const v = area?.veiculos?.find((x) => x.uid === uid);
+    if (!v) return;
+    if (!Status.podeAgir()) return aviso('Sem energia suficiente para desmontar.', true);
+
+    if (v.estado === 'quebrado') {
+      const def = VEICULOS_QUEBRADOS[v.id];
+      if (!def || !def.desmontar) return;
+      const faltam = def.desmontar.ferramentas.filter((f) => !Personagem.encontrarFerramenta(f));
+      if (faltam.length) return aviso(`Exige ferramenta: ${faltam.join(' + ')}.`, true);
+
+      for (const f of def.desmontar.ferramentas) Personagem.usarFerramenta(f, 2);
+      Tempo.avancar(35);
+      Status.gastar('trabalhar', 35 / 60);
+      Status.adicionarRadiacao(radiacaoHoraArea(est, area) * (35 / 60));
+
+      let achou = 0;
+      for (const s of def.desmontar.sai) {
+        if (s.chance !== undefined && Math.random() > s.chance) continue;
+        const q = s.min + Math.floor(Math.random() * (s.max - s.min + 1));
+        if (q > 0) { adicionarAoChao(est, s.item, q); achou++; }
+      }
+      v.id = def.desmontar.resto;
+      v.estado = 'carcaca';
+      v.tanqueDrenado = true;
+      Personagem.ganharXP(40, 'desmontar');
+      if (globalThis.Diario) Diario.registrar(`Desmontou ${def.nome} em ${est.titulo}.`, 'saque');
+      aviso(`Veículo desmontado (${achou} tipos de peças extraídas). Sobrou a carcaça.`, false);
+      return desenhar();
+    }
+
+    if (v.estado === 'carcaca') {
+      const defC = CARCACAS[v.id];
+      if (!defC || !defC.cortar) return;
+      const faltam = defC.cortar.ferramentas.filter((f) => !Personagem.encontrarFerramenta(f));
+      if (faltam.length) return aviso(`Exige ferramenta: ${faltam.join(' + ')}.`, true);
+
+      for (const f of defC.cortar.ferramentas) Personagem.usarFerramenta(f, 3);
+      Tempo.avancar(45);
+      Status.gastar('trabalhar', 45 / 60);
+      Status.adicionarRadiacao(radiacaoHoraArea(est, area) * (45 / 60));
+
+      for (const s of defC.cortar.sai) {
+        const q = s.min + Math.floor(Math.random() * (s.max - s.min + 1));
+        if (q > 0) adicionarAoChao(est, s.item, q);
+      }
+      area.veiculos = area.veiculos.filter((x) => x.uid !== uid);
+      Personagem.ganharXP(45, 'serrar');
+      aviso(`${defC.nome} serrada em Sucata de Metal e Alumínio!`, false);
+      return desenhar();
+    }
+  }
+
+  function recolherChassi(uid) {
+    const { est } = contextoAtual();
+    const area = est.areas[idxArea] || est.areas[0];
+    const v = area?.veiculos?.find((x) => x.uid === uid);
+    if (!v) return;
+    const info = Inventario.infoVeiculo(v.id);
+    if (!info) return;
+    Inventario.adicionar(v.id, 1);
+    area.veiculos = area.veiculos.filter((x) => x.uid !== uid);
+    aviso(`${info.nome} guardado na aba Veículos para restauração na Bancada!`, false);
+    if (globalThis.Diario) Diario.registrar(`Recolheu chassi "${info.nome}" em ${est.titulo}.`, 'saque');
+    desenhar();
+  }
+
+  function pegarDoChao(idItem, tudo) {
+    const { est } = contextoAtual();
+    const reg = est.chao[idItem];
+    if (!reg || reg.qtd <= 0) return;
+    const pedir = tudo ? reg.qtd : (ITENS[idItem].un === 'ml' ? Math.min(reg.qtd, 500) : ITENS[idItem].un === 'g' ? Math.min(reg.qtd, 100) : 1);
+    const pegou = Inventario.adicionar(idItem, pedir);
+    if (pegou <= 0) {
+      return aviso('Limite de peso atingido! Equipe mochila/veículo ou largue itens pesados.', true);
+    }
+    reg.qtd -= pegou;
+    if (reg.qtd <= 0) delete est.chao[idItem];
+    aviso(`Pegou ${ITENS[idItem].nome} (${qtdTxt(idItem, pegou)}).`, false);
+    desenhar();
+  }
+
+  function pegarTudoChao() {
+    const { est } = contextoAtual();
+    const ids = Object.keys(est.chao).sort((a, b) => ITENS[a].peso - ITENS[b].peso);
+    let totalPegos = 0, sobrou = 0;
+    for (const id of ids) {
+      const q = est.chao[id].qtd;
+      const p = Inventario.adicionar(id, q);
+      if (p > 0) {
+        totalPegos++;
+        est.chao[id].qtd -= p;
+        if (est.chao[id].qtd <= 0) delete est.chao[id];
+      }
+      if (est.chao[id]) sobrou++;
+    }
+    if (!totalPegos && sobrou) aviso('Mochila sem capacidade de peso livre para carregar mais itens.', true);
+    else if (sobrou) aviso(`Recolheu o que coube (${sobrou} tipo(s) ficaram no chão por peso).`, false);
+    else if (totalPegos) aviso('Todos os itens encontrados foram guardados na mochila!', false);
+    desenhar();
+  }
+
+  // ---------------------------------------------------------------- Desenho da Tela
+  function desenhar() {
+    if (!caixa) return;
+    const ctx = contextoAtual();
+    const { chave, est } = ctx;
+    if (chave !== chaveAtiva) {
+      chaveAtiva = chave;
+      idxArea = 0;
+    }
+    if (idxArea >= est.areas.length) idxArea = 0;
+    const area = est.areas[idxArea];
+
+    const radH = radiacaoHoraArea(est, area);
+    const protPct = Math.round(Personagem.protecaoRadiacao() * 100);
+    const radLiqH = Math.round(radH * (1 - Personagem.protecaoRadiacao()) * 10) / 10;
+    const exigeLuz = precisaDeLuz(area);
+    const luzId = Personagem.equipados.iluminacao;
+    const bonusPct = Math.round(Personagem.bonusBusca() * 100);
+    const esgotado = !area.infinito && area.buscasFeitas >= area.buscasMax;
+
+    // Lista esquerda: prédios clicáveis da cidade (ou estrutura atual)
+    let listaAreas = '';
+    for (let i = 0; i < est.areas.length; i++) {
+      const a = est.areas[i];
+      const fim = !a.infinito && a.buscasFeitas >= a.buscasMax;
+      const temVeic = a.veiculos && a.veiculos.length > 0;
+      const temBloq = a.bloqueio && !a.bloqueio.aberto;
+      listaAreas += `<button class="proc-predio${i === idxArea ? ' sel' : ''}${fim ? ' vazio' : ''}" data-area="${i}">` +
+        `<span class="proc-ico">${a.icone}</span>` +
+        `<span class="proc-pnome">${esc(a.nome)}` +
+          `<small>${fim ? 'Esgotado' : a.infinito ? 'Fonte contínua' : `Buscas: ${a.buscasMax - a.buscasFeitas} restante(s)`}` +
+          `${temBloq ? ' · 🔒' : ''}${temVeic ? ` · 🚗${a.veiculos.length}` : ''}</small>` +
+        `</span>` +
+      `</button>`;
+    }
+
+    // Luz rápida se estiver escuro e o jogador tiver lanterna/tocha na mochila desarmada
+    let alertaLuz = '';
+    if (exigeLuz && !luzId) {
+      const luzesMochila = Object.keys(DADOS_LUZ).filter((id) => Inventario.qtd(id) > 0);
+      let btnsLuz = luzesMochila.map((id) =>
+        `<button class="inv-aba" data-eqluz="${id}">Equipar ${esc(ITENS[id].nome)} (+${Math.round(DADOS_LUZ[id].bonus * 100)}%)</button>`
+      ).join('');
+      alertaLuz = `<div class="proc-alerta escuro">` +
+        `<b>Muito escuro!</b> ${area.aberto ? 'Está de noite.' : 'Interior sem iluminação.'} É obrigatório equipar luz.` +
+        (btnsLuz ? `<div class="proc-luz-btns">${btnsLuz}</div>` : '<div class="bp-sub">Crie uma Tocha na Bancada de Trabalho (nível 1).</div>') +
+      `</div>`;
+    }
+
+    // Bloqueio por ferramenta
+    let bloqHtml = '';
+    if (area.bloqueio && !area.bloqueio.aberto) {
+      const req = checarRequisitoBloqueio(area.bloqueio.ferramenta);
+      const recTxt = area.bloqueio.recompensa.map((r) => `${ITENS[r.item].nome} (${qtdTxt(r.item, r.qtd)})`).join(' · ');
+      bloqHtml = `<div class="proc-bloq">` +
+        `<div class="proc-bloq-top"><span>🔒 ${esc(area.bloqueio.texto)}</span><b>Requer: ${esc(req.rotulo)}</b></div>` +
+        `<div class="proc-bloq-rec">Visível atrás do bloqueio: <b>${esc(recTxt)}</b></div>` +
+        `<button class="inv-btn-sec" data-desbloq="1"${req.ok ? '' : ' disabled'}>${req.ok ? `Usar ${esc(area.bloqueio.ferramenta)} e Abrir (15 min)` : `Falta ${esc(area.bloqueio.ferramenta)}`}</button>` +
+      `</div>`;
+    }
+
+    // Itens no chão (encontrados ou largados no local)
+    const idsChao = Object.keys(est.chao);
+    let chaoHtml = '';
+    if (idsChao.length) {
+      chaoHtml += `<div class="proc-secao-top"><h4>Itens no Local (${idsChao.length})</h4>` +
+        `<button class="inv-aba sel" data-pegartudo="1">Pegar Tudo que Couber</button></div>` +
+        `<div class="proc-chao-lista">`;
+      for (const id of idsChao) {
+        const it = ITENS[id], q = est.chao[id].qtd;
+        chaoHtml += `<div class="proc-chao-item">` +
+          `<div><b>${esc(it.nome)}</b> <span class="inv-iqtd">${qtdTxt(id, q)}</span> <span class="bp-sub">(${(it.peso * q).toFixed(2)} kg)</span></div>` +
+          `<div class="proc-chao-btns">` +
+            `<button class="inv-aba" data-pegar1="${id}">Pegar</button>` +
+            (q > 1 ? `<button class="inv-aba" data-pegartodoid="${id}">Tudo</button>` : '') +
+          `</div>` +
+        `</div>`;
+      }
+      chaoHtml += `</div>`;
+    }
+
+    // Veículos quebrados / carcaças / destroços presentes nesta área
+    let veicHtml = '';
+    if (area.veiculos && area.veiculos.length) {
+      veicHtml += `<h4>Veículos Abandonados (${area.veiculos.length})</h4><div class="proc-veic-lista">`;
+      for (const v of area.veiculos) {
+        const info = Inventario.infoVeiculo(v.id);
+        let acoesV = '';
+        if (v.estado === 'quebrado') {
+          const defQ = VEICULOS_QUEBRADOS[v.id];
+          if (defQ.tanque && !v.tanqueDrenado) {
+            acoesV += `<button class="inv-aba" data-drenar="${v.uid}">0. Drenar Tanque (10 min)</button>`;
+          }
+          acoesV += `<button class="inv-aba" data-desmontar="${v.uid}">1. Desmontar (${esc(defQ.desmontar.ferramentas.join(' + '))})</button>`;
+          acoesV += `<button class="inv-aba" data-recolher="${v.uid}">Guardar Chassi p/ Bancada</button>`;
+        } else if (v.estado === 'carcaca') {
+          const defC = CARCACAS[v.id];
+          acoesV += `<button class="inv-aba" data-desmontar="${v.uid}">2. Serrar Carcaça (Serra + Pé de Cabra + Kit)</button>`;
+          acoesV += `<button class="inv-aba" data-recolher="${v.uid}">Guardar Carcaça (${esc(defC.nome)})</button>`;
+        } else {
+          acoesV += `<button class="inv-aba" data-recolher="${v.uid}">Recolher Base de Restauração</button>`;
+        }
+        veicHtml += `<div class="proc-veic-card">` +
+          `<div><b>🚗 ${esc(info ? info.nome : v.id)}</b>` +
+            `<div class="bp-sub">${v.estado === 'destroco' ? 'Destroço pesado (usado para restaurar veículo especial)' : v.estado === 'carcaca' ? 'Carcaça pronta para serrar em sucata ou usar em montagem' : (v.tanqueDrenado ? 'Tanque seco · pronto para desmontar' : 'Ainda há combustível no tanque!')}</div>` +
+          `</div>` +
+          `<div class="proc-veic-btns">${acoesV}</div>` +
+        `</div>`;
+      }
+      veicHtml += `</div>`;
+    }
+
+    // Prévia do que pode sair neste prédio/local (Seção 8: o prédio mostra o que pode sair)
+    let previaHtml = '<h4>O que pode haver aqui</h4><div class="proc-previa">';
+    const ordenado = area.loot.slice().sort((a, b) => b.chance - a.chance);
+    for (const l of ordenado) {
+      const it = ITENS[l.item];
+      if (!it) continue;
+      const chEf = Math.min(98, Math.max(1, Math.round(l.chance * Math.max(0.25, 1 + Personagem.bonusBusca()) * 100)));
+      const cor = chEf >= 55 ? 'alta' : chEf >= 25 ? 'media' : 'rara';
+      previaHtml += `<span class="proc-chip ${cor}" title="Chance estimada: ${chEf}%">${esc(it.nome)} <em>${chEf}%</em></span>`;
+    }
+    previaHtml += '</div>';
+
+    const podeVasculhar = !esgotado && (!exigeLuz || !!luzId) && Status.podeAgir();
+    const luzTxt = luzId && ITENS[luzId]
+      ? `${ITENS[luzId].nome} (+${Math.round(DADOS_LUZ[luzId].bonus * 100)}%, ${Personagem.durAtual(luzId)} usos)`
+      : (area.aberto && !ehNoite() ? 'Luz do dia (0%)' : 'Sem luz equipada');
+
+    const detHtml =
+      `<h3>${area.icone} ${esc(area.nome)}</h3>` +
+      `<div class="bp-sub">${area.aberto ? (ehNoite() ? 'Céu aberto · Noite' : 'Céu aberto · Dia') : 'Ambiente interno fechado'} · Tempo por busca: ${area.tempoMin} min</div>` +
+      `<div class="bp-linhas">` +
+        `<div><span>Iluminação ativa</span><b>${esc(luzTxt)}</b></div>` +
+        `<div><span>Eficiência de Busca</span><b style="color:${bonusPct < 0 ? '#e07a5f' : '#b6c49a'}">${bonusPct >= 0 ? '+' + bonusPct : bonusPct}%</b></div>` +
+        `<div><span>Radiação do local</span><b style="color:${radLiqH > 0 ? '#e3c75e' : '#9e9478'}">${radH > 0 ? `${radLiqH}/h líquida (bruta ${radH}/h · prot. -${protPct}%)` : '0 rad/h (seguro)'}</b></div>` +
+        `<div><span>Risco de Encontro</span><b>${area.perigo >= 0.35 ? 'Alto' : area.perigo >= 0.2 ? 'Moderado' : 'Baixo'}</b></div>` +
+      `</div>` +
+      alertaLuz +
+      `<button class="bp-acao" data-vasculhar="1"${podeVasculhar ? '' : ' disabled'}>` +
+        `${esgotado ? 'Local Esgotado' : `Vasculhar ${area.nome} (${area.tempoMin} min)`}` +
+      `</button>` +
+      (msg ? `<div class="${msgErro ? 'bp-falta' : 'bp-ok'}">${esc(msg)}</div>` : '') +
+      bloqHtml +
+      chaoHtml +
+      veicHtml +
+      previaHtml;
+
+    const pAt = Inventario.pesoAtual.toFixed(1), pMx = Inventario.pesoMaximo.toFixed(1);
+    const pctPeso = Math.min(100, Math.round((Inventario.pesoAtual / Inventario.pesoMaximo) * 100));
+
+    caixa.innerHTML =
+      `<div class="inv-cab">` +
+        `<div><h2>${esc(est.titulo)}</h2><div class="inv-moch">${esc(est.subtitulo)}${est.especial ? ' · Zona Especial (renova a cada 28 dias)' : ''}</div></div>` +
+        `<div class="inv-peso-box${Inventario.sobrecarregado ? ' excesso' : ''}">` +
+          `<div class="inv-peso-txt"><span>Mochila</span><b>${pAt} / ${pMx} kg</b></div>` +
+          `<div class="inv-peso-barra"><span style="width:${pctPeso}%"></span></div>` +
+        `</div>` +
+        `<button class="bp-fechar" data-fechar="1" title="Fechar">✕</button>` +
+      `</div>` +
+      `<div class="bp-corpo">` +
+        `<div class="bp-lista">${listaAreas}</div>` +
+        `<div class="bp-det">${detHtml}</div>` +
+      `</div>`;
+  }
+
+  function abrir() {
+    if (aberto) return;
+    if (globalThis.fecharMenus) globalThis.fecharMenus('procurar');
+    aberto = true;
+    aviso('');
+    raiz.hidden = false;
+    document.body.classList.add('modal-aberto');
+    Viagem.pausar(true);
+    desenhar();
+    const b = document.querySelector('#rodape [data-menu="procurar"]');
+    if (b) b.classList.add('ativo');
+  }
+
+  function fechar() {
+    if (!aberto) return;
+    aberto = false;
+    raiz.hidden = true;
+    document.body.classList.remove('modal-aberto');
+    if (!globalThis.algumMenuAberto || !globalThis.algumMenuAberto()) Viagem.pausar(false);
+    const b = document.querySelector('#rodape [data-menu="procurar"]');
+    if (b) b.classList.remove('ativo');
+  }
+
+  const alternar = () => (aberto ? fechar() : abrir());
+
+  function iniciar() {
+    raiz = document.getElementById('procurar');
+    raiz.innerHTML = '<div class="modal-fundo"></div><div class="modal-painel" id="proc-painel"></div>';
+    caixa = raiz.querySelector('#proc-painel');
+    raiz.querySelector('.modal-fundo').addEventListener('click', fechar);
+
+    caixa.addEventListener('click', (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      aviso('');
+      if (b.dataset.fechar) return fechar();
+      if (b.dataset.area !== undefined) { idxArea = +b.dataset.area; return desenhar(); }
+      if (b.dataset.vasculhar) return executarVasculhar();
+      if (b.dataset.eqluz) { Personagem.equipar(b.dataset.eqluz); return desenhar(); }
+      if (b.dataset.desbloq) return executarDesbloquear();
+      if (b.dataset.drenar) return drenarVeiculo(b.dataset.drenar);
+      if (b.dataset.desmontar) return desmontarVeiculo(b.dataset.desmontar);
+      if (b.dataset.recolher) return recolherChassi(b.dataset.recolher);
+      if (b.dataset.pegar1) return pegarDoChao(b.dataset.pegar1, false);
+      if (b.dataset.pegartodoid) return pegarDoChao(b.dataset.pegartodoid, true);
+      if (b.dataset.pegartudo) return pegarTudoChao();
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && aberto) fechar();
+    });
+  }
+
+  globalThis.Procurar = {
+    iniciar, abrir, fechar, alternar, depositarNoLocalAtual, localMaisProximo,
+    get aberto() { return aberto; }
+  };
+})();

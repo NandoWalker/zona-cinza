@@ -30,8 +30,43 @@
   // Rendimento em lote explícito na descrição da receita em bancadas.js
   const RENDIMENTO_RECEITA = {
     'Pomada Curativa': 3,
-    'Ferro': 5
+    'Ferro': 5,
+    'Purificação Química de Água': 5,
+    'Pólvora': 10,
+    'Álcool': 250,
+    'Álcool em Lote': 1000,
+    'Cápsulas Químicas / Espoletas': 5,
+    'Sucata Fundida': 3,
+    'Chumbo': 250,
+    'Alumínio': 2,
+    'Vinho Caseiro': 10,
+    'Uísque': 8,
+    'Aqua Vitae': 5,
+    'Batata': 16,
+    'Trigo': 14,
+    'Milho': 14,
+    'Maçã e Morango': 12,
+    'Legumes / Repolho': 12,
+    'Tabaco': 12
   };
+
+  const COFRES_MESA = [
+    {
+      id: 'cofre_pequeno', nome: 'Cofre Pequeno', min: 45, xp: 120,
+      reqTxt: 'Gazua x1 ou Pé de Cabra + Kit de Ferramentas',
+      loot: [['municao_pistola', 8, 18], ['moedas_antigas', 3, 10], ['bandagem_esteril', 2, 4], ['antibioticos', 1, 2], ['makarov', 1, 1, 0.35], ['pecas_arma', 2, 4]]
+    },
+    {
+      id: 'cofre_medio', nome: 'Cofre Médio', min: 75, xp: 240,
+      reqTxt: 'Gazua x2 ou Serra de Metal + Pé de Cabra',
+      loot: [['municao_fuzil_assalto', 12, 26], ['municao_rifle', 8, 16], ['antibioticos', 1, 3], ['pecas_complexas', 2, 4], ['uisque', 1, 2], ['ak74', 1, 1, 0.45], ['capacitor', 1, 2, 0.4]]
+    },
+    {
+      id: 'cofre_grande', nome: 'Cofre Grande', min: 120, xp: 450,
+      reqTxt: 'Explosivo Plástico x1 ou Gazua x3 + Serra de Metal',
+      loot: [['pecas_avancadas', 2, 5], ['capacitor', 1, 3], ['balsamo', 1, 2], ['farmacos', 1, 2], ['municao_rifle', 14, 28], ['svd', 1, 1, 0.4], ['an94', 1, 1, 0.3], ['bateria_nuclear', 1, 1, 0.25]]
+    }
+  ];
 
   // Ferramentas e utensílios que, quando aparecem sem "xN", são apenas exigidos (não consumidos)
   const FERRAMENTAS_NOMES = new Set([
@@ -400,6 +435,30 @@
       return o;
     }
 
+    // Caso 2.5: Mesa de Leitura e Arrombamento (Ler Livros e Arrombar Cofres)
+    if (sel === 'leitura' && r.nome === 'Ler Livros e Revistas') {
+      const qRev = qtdOpcao('revista'), qLiv = qtdOpcao('livro');
+      o += `<h4>Material de leitura na mochila</h4><div class="ac-opcoes">` +
+        `<button class="bp-acao" data-ler="revista"${qRev > 0 ? '' : ' disabled'}>Ler Revista (+140 XP · 45 min) · tem ${qRev}</button>` +
+        `<button class="bp-acao" data-ler="livro"${qLiv > 0 ? '' : ' disabled'}>Ler Livro Técnico (+340 XP · 90 min) · tem ${qLiv}</button>` +
+      `</div>` + msgHtml();
+      return o;
+    }
+
+    if (sel === 'leitura' && r.nome === 'Arrombar Cofre') {
+      o += `<h4>Cofres na mochila</h4><div class="ac-opcoes">`;
+      for (const cf of COFRES_MESA) {
+        const q = qtdOpcao(cf.id);
+        const pode = q > 0 && podeAbrirCofre(cf.id);
+        o += `<div class="proc-veic-card">` +
+          `<div><b>🔒 ${esc(cf.nome)}</b> (tem ${q})<div class="bp-sub">Exige: ${esc(cf.reqTxt)} · ${cf.min} min</div></div>` +
+          `<button class="bp-acao" style="margin-top:6px" data-cofre="${cf.id}"${pode ? '' : ' disabled'}>${q <= 0 ? 'Não possui' : pode ? `Arrombar ${cf.nome}` : 'Falta ferramenta/gazua'}</button>` +
+        `</div>`;
+      }
+      o += `</div>` + msgHtml();
+      return o;
+    }
+
     // Caso 3: Receitas normais, Gerador (Eletricidade) e Estufa
     const ing = analisarLista(r.ingredientes);
     o += '<h4>Ingredientes</h4>' + (ing.length ? listaItensHtml(ing) : '<p class="bp-vazio">Ingredientes a definir.</p>');
@@ -420,7 +479,9 @@
 
     const temIng = ing.length > 0 && ing.every((it) => it.ok);
     const idSaida = prods.length ? prods[Math.min(escolhaProd, prods.length - 1)] : null;
-    const qtdSaida = RENDIMENTO_RECEITA[r.nome] || 1;
+    const baseQtd = RENDIMENTO_RECEITA[r.nome] || 1;
+    const multEstufa = sel === 'estufa' && globalThis.Personagem ? (1 + Personagem.nivelPerk('fazendeiro') * 0.20) : 1;
+    const qtdSaida = Math.max(1, Math.round(baseQtd * multEstufa));
     const cabePeso = ehGeradorGas || ehGeradorDie || ehConstruirEstufa || !idSaida || Inventario.podeAdicionar(idSaida, qtdSaida);
     const estufaJaExiste = ehConstruirEstufa && niveis.estufa >= 1;
 
@@ -456,6 +517,8 @@
     niveis[sel] = alvo;
     previa = alvo;
     if (c.tempo > 0) Tempo.avancar(c.tempo);
+    if (globalThis.Personagem) Personagem.ganharXP(40 + alvo * 25, 'construcao');
+    if (globalThis.Diario) Diario.registrar(`${B.nome} aprimorada para o nível ${alvo}.`, 'acampamento');
     feedback(`${B.nome} evoluiu para o nível ${alvo}!`, false);
     desenhaCena();
     desenhaPainel();
@@ -493,7 +556,9 @@
     const prods = produtosDaReceita(r.nome);
     const idSaida = prods.length ? prods[Math.min(escolhaProd, prods.length - 1)] : null;
     if (!idSaida) return;
-    const qtdSaida = RENDIMENTO_RECEITA[r.nome] || 1;
+    const baseQtd = RENDIMENTO_RECEITA[r.nome] || 1;
+    const multEstufa = sel === 'estufa' && globalThis.Personagem ? (1 + Personagem.nivelPerk('fazendeiro') * 0.20) : 1;
+    const qtdSaida = Math.max(1, Math.round(baseQtd * multEstufa));
     if (!Inventario.podeAdicionar(idSaida, qtdSaida)) {
       feedback('Mochila cheia: libere peso antes de criar.', true);
       return desenhaPainel();
@@ -502,7 +567,62 @@
     consumirLista(ing);
     Inventario.adicionar(idSaida, qtdSaida);
     Tempo.avancar(15);
+    if (globalThis.Personagem) Personagem.ganharXP(8 + detalhe.nivel * 4, 'criar');
     feedback(`Criado: ${nomeProduto(idSaida)}${qtdSaida > 1 ? ' x' + qtdSaida : ''}`, false);
+    desenhaPainel();
+  }
+
+  function executarLer(idLeitura) {
+    if (qtdOpcao(idLeitura) <= 0) return;
+    const ehLivro = idLeitura === 'livro';
+    Inventario.remover(idLeitura, 1);
+    Tempo.avancar(ehLivro ? 90 : 45);
+    Status.gastar('trabalhar', ehLivro ? 0.5 : 0.25);
+    const ganho = ehLivro ? 340 : 140;
+    if (globalThis.Personagem) Personagem.ganharXP(ganho, 'leitura');
+    if (globalThis.Diario) Diario.registrar(`Estudou ${ITENS[idLeitura].nome} (+${ganho} XP).`, 'personagem');
+    feedback(`Leitura concluída: +${ganho} XP!`, false);
+    desenhaPainel();
+  }
+
+  function podeAbrirCofre(idCofre) {
+    if (!globalThis.Personagem) return false;
+    if (idCofre === 'cofre_pequeno') {
+      return qtdOpcao('gazua') >= 1 || (!!Personagem.encontrarFerramenta('Pé de Cabra') && !!Personagem.encontrarFerramenta('Kit de Ferramentas'));
+    }
+    if (idCofre === 'cofre_medio') {
+      return qtdOpcao('gazua') >= 2 || (!!Personagem.encontrarFerramenta('Serra') && !!Personagem.encontrarFerramenta('Pé de Cabra'));
+    }
+    return qtdOpcao('explosivo_plastico') >= 1 || (qtdOpcao('gazua') >= 3 && !!Personagem.encontrarFerramenta('Serra'));
+  }
+
+  function executarArrombarCofre(idCofre) {
+    const cf = COFRES_MESA.find((x) => x.id === idCofre);
+    if (!cf || qtdOpcao(idCofre) <= 0 || !podeAbrirCofre(idCofre)) return;
+    if (idCofre === 'cofre_pequeno') {
+      if (qtdOpcao('gazua') >= 1) Inventario.remover('gazua', 1);
+      else { Personagem.usarFerramenta('Pé de Cabra', 2); Personagem.usarFerramenta('Kit de Ferramentas', 2); }
+    } else if (idCofre === 'cofre_medio') {
+      if (qtdOpcao('gazua') >= 2) Inventario.remover('gazua', 2);
+      else { Personagem.usarFerramenta('Serra', 3); Personagem.usarFerramenta('Pé de Cabra', 3); }
+    } else {
+      if (qtdOpcao('explosivo_plastico') >= 1) Inventario.remover('explosivo_plastico', 1);
+      else { Inventario.remover('gazua', 3); Personagem.usarFerramenta('Serra', 4); }
+    }
+    // Remove primeiro o cofre pesado para abrir espaço na mochila!
+    Inventario.remover(idCofre, 1);
+    Tempo.avancar(cf.min);
+    Status.gastar('trabalhar', cf.min / 60);
+    const ganhos = [];
+    for (const [idIt, mn, mx, ch] of cf.loot) {
+      if (ch !== undefined && Math.random() > ch) continue;
+      const q = mn + Math.floor(Math.random() * (mx - mn + 1));
+      Inventario.adicionar(idIt, q, { forcar: true });
+      ganhos.push(`${ITENS[idIt].nome} x${q}`);
+    }
+    if (globalThis.Personagem) Personagem.ganharXP(cf.xp, 'cofre');
+    if (globalThis.Diario) Diario.registrar(`Arrombou ${cf.nome}: ${ganhos.join(', ')}.`, 'saque');
+    feedback(`Cofre aberto (+${cf.xp} XP): ${ganhos.join(', ')}`, false);
     desenhaPainel();
   }
 
@@ -537,7 +657,8 @@
   // ---------------------------------------------------------------- abrir e fechar
   function abrir() {
     if (aberto) return;
-    if (globalThis.Inventario && Inventario.aberto) Inventario.fechar();
+    if (globalThis.fecharMenus) globalThis.fecharMenus('acampamento');
+    else if (globalThis.Inventario && Inventario.aberto) Inventario.fechar();
     aberto = true;
     raiz.hidden = false;
     document.body.classList.add('acampado');
@@ -552,7 +673,7 @@
     fechaPainel();
     raiz.hidden = true;
     document.body.classList.remove('acampado');
-    if (!(globalThis.Inventario && Inventario.aberto)) Viagem.pausar(false);
+    if (!globalThis.algumMenuAberto || !globalThis.algumMenuAberto()) Viagem.pausar(false);
     marcaBotao();
   }
 
@@ -594,6 +715,8 @@
       if (b.dataset.acaoCriar) return executarCriar();
       if (b.dataset.queimar) return executarQueimar(b.dataset.queimar);
       if (b.dataset.dormir) return executarDormir(b.dataset.dormir);
+      if (b.dataset.ler) return executarLer(b.dataset.ler);
+      if (b.dataset.cofre) return executarArrombarCofre(b.dataset.cofre);
     });
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || !aberto) return;

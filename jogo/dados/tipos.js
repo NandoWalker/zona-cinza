@@ -1,16 +1,17 @@
-// Tipos de local do mapa. Cada tipo define o nome, o ícone e a tabela de loot.
+// Tipos de local do mapa, prédios clicáveis das cidades e coleta por bioma.
 //
-// As tabelas de loot estão vazias: serão preenchidas depois.
-// Formato de cada linha (use o atalho L):
+// Formato de cada linha de loot (atalho L):
 //   L('id_do_item', chance, min, max)
 //   chance -> probabilidade de aparecer numa revista (0 a 1; 0.5 = 50%)
 //   min/max -> quantidade quando aparece
+//
 // Todo local do mapa com o mesmo tipo usa a mesma tabela,
 // exceto os lugares únicos (dados/unicos.js), que têm tabela própria.
-//
-// nivel -> quando o ícone aparece no mapa: 1 sempre; 2, 3 e 4 conforme o zoom aproxima.
-// grupo -> cor do ícone (assentamento, natureza, agua, militar, industrial, radiacao).
+// Assentamentos (cidade, cidade_fantasma, vila, vilarejo, aldeia_abandonada) geram
+// uma Rua e prédios clicáveis a partir de PREDIOS_CIDADE.
 (function () {
+  'use strict';
+
   const ESC = '#1a1916';  // cor de fundo do ícone, usada para "recortar" desenhos
   const VERM = '#962e24';
 
@@ -52,154 +53,795 @@
   };
 
   const L = (item, chance, min, max) => ({ item, chance, qtd: [min, max === undefined ? min : max] });
+  const V = (id, chance) => ({ id, chance });
+  const B = (ferramenta, texto, chance) => ({ ferramenta, texto, chance });
 
+  // ======================================================================== Prédios clicáveis das cidades (Seção 8)
+  const PREDIOS_CIDADE = {
+    rua: {
+      nome: 'Rua e Calçadas',
+      icone: '🛣️',
+      aberto: true, // céu aberto: luz natural de dia, radiação normal (1x)
+      tempoMin: 15,
+      perigo: 0.14,
+      inimigos: ['rato_mutante', 'cao_selvagem', 'saqueador'],
+      loot: [
+        L('graveto', 0.65, 1, 4),
+        L('pedra', 0.55, 1, 3),
+        L('sucata_metal', 0.5, 2, 6),
+        L('lata', 0.45, 1, 3),
+        L('garrafa', 0.4, 1, 2),
+        L('trapos', 0.4, 1, 3),
+        L('papel', 0.35, 1, 4),
+        L('parafuso', 0.2, 1, 3)
+      ],
+      veiculos: [
+        V('bicicleta_quebrada', 0.35),
+        V('motocicleta_quebrada', 0.22),
+        V('zaz968_quebrado', 0.22),
+        V('vaz2101_quebrado', 0.18),
+        V('gaz24_quebrado', 0.12),
+        V('uaz469_quebrado', 0.1),
+        V('uaz452_quebrada', 0.08),
+        V('gaz66_quebrado', 0.05)
+      ],
+      bloqueios: []
+    },
+
+    casa_intacta: {
+      nome: 'Casa Intacta',
+      icone: '🏠',
+      tempoMin: 20,
+      perigo: 0.16,
+      inimigos: ['rato_mutante', 'saqueador', 'cao_selvagem'],
+      loot: [
+        L('carne_enlatada', 0.55, 1, 2),
+        L('macarrao', 0.45, 1, 2),
+        L('arroz', 0.38, 1, 2),
+        L('farinha', 0.35, 1, 2),
+        L('sal', 0.45, 1, 3),
+        L('acucar', 0.4, 1, 3),
+        L('temperos', 0.32, 1, 2),
+        L('torradas', 0.42, 1, 3),
+        L('leite_condensado', 0.22, 1, 2),
+        L('agua_limpa', 0.4, 1, 2),
+        L('roupas_caseiras', 0.3, 1, 1),
+        L('trapos_limpos', 0.55, 2, 5),
+        L('panela', 0.28, 1, 1),
+        L('linha', 0.6, 3, 8),
+        L('agulha', 0.35, 1, 2),
+        L('sabao', 0.42, 1, 2),
+        L('fosforos', 0.55, 3, 10),
+        L('vela_lata', 0.25, 1, 2),
+        L('pilha', 0.3, 1, 3),
+        L('lanterna_pilha', 0.16, 1, 1),
+        L('gazua', 0.14, 1, 2),
+        L('faca_ferro', 0.12, 1, 1),
+        L('tapete', 0.05, 1, 1)
+      ],
+      veiculos: [V('bicicleta_quebrada', 0.18), V('zaz968_quebrado', 0.1)],
+      bloqueios: [
+        B('Pé de Cabra', 'Porta barricada com tábuas', 0.28),
+        B('Gazua', 'Porta trancada na chave', 0.22)
+      ]
+    },
+
+    ruinas: {
+      nome: 'Ruínas',
+      icone: '🏚️',
+      tempoMin: 20,
+      perigo: 0.18,
+      inimigos: ['rato_mutante', 'cao_selvagem', 'cao_radioativo'],
+      loot: [
+        L('lenha', 0.65, 2, 5),
+        L('tabua', 0.48, 1, 4),
+        L('graveto', 0.7, 2, 6),
+        L('tijolo', 0.65, 3, 9),
+        L('tijolo_refratario', 0.22, 1, 4),
+        L('sucata_metal', 0.72, 4, 12),
+        L('trapos', 0.6, 2, 6),
+        L('prego', 0.5, 2, 8),
+        L('pedra', 0.55, 2, 5),
+        L('cano_ferro', 0.25, 1, 2),
+        L('arame', 0.35, 1, 4),
+        L('carvao', 0.3, 1, 4),
+        L('cinzas', 0.35, 1, 3),
+        L('moedas_antigas', 0.14, 1, 4)
+      ],
+      veiculos: [],
+      bloqueios: [
+        B('Pá', 'Soterrado por escombros pesados', 0.32),
+        B('Machado', 'Vigas desabadas bloqueando o cômodo', 0.24)
+      ]
+    },
+
+    farmacia_hospital: {
+      nome: 'Farmácia / Clínica',
+      icone: '➕',
+      tempoMin: 25,
+      perigo: 0.22,
+      inimigos: ['saqueador', 'cao_radioativo', 'sanguessuga'],
+      loot: [
+        L('bandagem_esteril', 0.68, 1, 4),
+        L('carvao_ativado', 0.62, 2, 5),
+        L('pomada_curativa', 0.32, 1, 2),
+        L('analgesico', 0.35, 1, 2),
+        L('antibioticos', 0.26, 1, 2),
+        L('estimulante', 0.16, 1, 1),
+        L('balsamo', 0.08, 1, 1),
+        L('alcool', 0.52, 100, 350),
+        L('salitre', 0.45, 2, 6),
+        L('enxofre', 0.42, 2, 6),
+        L('acido_sulfurico', 0.18, 1, 2),
+        L('capsula_quimica', 0.35, 1, 4),
+        L('agua_destilada', 0.35, 1, 3),
+        L('respirador_caseiro', 0.32, 1, 1),
+        L('gp4', 0.2, 1, 1),
+        L('gp5', 0.12, 1, 1),
+        L('vidro', 0.4, 1, 3),
+        L('sabao', 0.35, 1, 2)
+      ],
+      veiculos: [V('uaz452_quebrada', 0.12)],
+      bloqueios: [
+        B('Gazua', 'Estoque farmacêutico trancado', 0.34),
+        B('Pé de Cabra', 'Porta metálica do depósito travada', 0.25),
+        B('Herbicida', 'Raízes tóxicas tomando o corredor', 0.12)
+      ]
+    },
+
+    delegacia_militar: {
+      nome: 'Delegacia / Posto Militar',
+      icone: '🛡️',
+      tempoMin: 30,
+      perigo: 0.32,
+      inimigos: ['bandido_armado', 'mercenario', 'mutante_zona'],
+      loot: [
+        L('municao_pistola', 0.62, 5, 16),
+        L('cartucho_escopeta', 0.48, 3, 10),
+        L('municao_fuzil_assalto', 0.42, 6, 18),
+        L('municao_rifle', 0.3, 4, 10),
+        L('polvora', 0.55, 6, 18),
+        L('pecas_arma', 0.5, 1, 4),
+        L('espoleta', 0.45, 3, 10),
+        L('capsula', 0.42, 3, 10),
+        L('capsula_fuzil', 0.35, 3, 8),
+        L('estojo_escopeta', 0.35, 2, 6),
+        L('makarov', 0.24, 1, 1),
+        L('nagant', 0.18, 1, 1),
+        L('izh18', 0.2, 1, 1),
+        L('pps43', 0.16, 1, 1),
+        L('mosin_quebrado', 0.22, 1, 1),
+        L('toz34', 0.12, 1, 1),
+        L('aks74u', 0.12, 1, 1),
+        L('ak74', 0.08, 1, 1),
+        L('granada_polvora', 0.18, 1, 2),
+        L('colete_caseiro', 0.22, 1, 1),
+        L('uniforme_reforcado', 0.22, 1, 1),
+        L('uniforme_blindado', 0.12, 1, 1),
+        L('roupa_militar', 0.42, 1, 2),
+        L('gp5', 0.2, 1, 1),
+        L('gp7', 0.1, 1, 1),
+        L('pa_sapador', 0.18, 1, 1),
+        L('cofre_pequeno', 0.26, 1, 1),
+        L('cofre_medio', 0.14, 1, 1),
+        L('cofre_grande', 0.06, 1, 1)
+      ],
+      veiculos: [V('uaz469_quebrado', 0.22), V('gaz66_quebrado', 0.12)],
+      bloqueios: [
+        B('Serra', 'Grade de ferro da sala de armas', 0.38),
+        B('Gazua', 'Fechadura reforçada do paiol', 0.25),
+        B('Explosivo Plástico', 'Porta blindada travada por dentro', 0.12)
+      ]
+    },
+
+    garagem_oficina: {
+      nome: 'Garagem / Oficina',
+      icone: '🔧',
+      tempoMin: 25,
+      perigo: 0.2,
+      inimigos: ['saqueador', 'cao_selvagem', 'bandido_armado'],
+      loot: [
+        L('gasolina', 0.62, 400, 1800),
+        L('diesel', 0.38, 500, 2200),
+        L('oleo_maquina', 0.6, 80, 300),
+        L('pecas_bicicleta', 0.42, 1, 3),
+        L('pecas_moto', 0.4, 1, 3),
+        L('pecas_automotivas', 0.52, 1, 5),
+        L('bateria_carro_quebrada', 0.38, 1, 1),
+        L('bateria_carro', 0.1, 1, 1),
+        L('vela_ignicao', 0.48, 1, 4),
+        L('pneu', 0.35, 1, 2),
+        L('pecas_borracha', 0.5, 1, 4),
+        L('cabos_eletricos', 0.42, 1, 4),
+        L('mangueira', 0.3, 1, 2),
+        L('tanque_moto', 0.15, 1, 1),
+        L('arame', 0.5, 2, 6),
+        L('parafuso', 0.55, 3, 8),
+        L('mola', 0.38, 1, 4),
+        L('fita_isolante', 0.52, 2, 6),
+        L('ferramentas_caseiras', 0.22, 1, 1),
+        L('pe_cabra_ferro', 0.2, 1, 1),
+        L('kit_ferro', 0.14, 1, 1),
+        L('serra_metal', 0.12, 1, 1),
+        L('lanterna_bateria', 0.14, 1, 1),
+        L('motor_gasolina_quebrado', 0.12, 1, 1)
+      ],
+      veiculos: [
+        V('motocicleta_quebrada', 0.3),
+        V('zaz968_quebrado', 0.28),
+        V('vaz2101_quebrado', 0.25),
+        V('gaz24_quebrado', 0.18),
+        V('uaz469_quebrado', 0.15),
+        V('uaz452_quebrada', 0.14),
+        V('zil130_quebrado', 0.1),
+        V('kamaz_quebrado', 0.06)
+      ],
+      bloqueios: [
+        B('Pé de Cabra', 'Portão basculante emperrado', 0.38),
+        B('Serra', 'Cadeado pesado na oficina', 0.2)
+      ]
+    },
+
+    obra_fabrica: {
+      nome: 'Obra / Loja Técnica',
+      icone: '🏗️',
+      tempoMin: 25,
+      perigo: 0.22,
+      inimigos: ['saqueador', 'bandido_armado', 'cao_radioativo'],
+      loot: [
+        L('prego', 0.68, 4, 14),
+        L('parafuso', 0.65, 4, 12),
+        L('fita_isolante', 0.6, 2, 7),
+        L('cola', 0.5, 1, 4),
+        L('lixa', 0.45, 1, 4),
+        L('cabos_eletricos', 0.52, 2, 6),
+        L('cimento', 0.28, 1, 2),
+        L('pecas_basicas', 0.45, 1, 4),
+        L('pecas_complexas', 0.22, 1, 2),
+        L('chapa_metal', 0.4, 1, 3),
+        L('cano_ferro', 0.42, 1, 3),
+        L('sucata_aluminio', 0.35, 1, 4),
+        L('sucata_cobre', 0.32, 1, 4),
+        L('aluminio', 0.18, 1, 3),
+        L('cobre', 0.16, 1, 3),
+        L('plastico', 0.42, 2, 5),
+        L('lona', 0.28, 1, 3),
+        L('barril', 0.12, 1, 1),
+        L('carrinho_construcao', 0.15, 1, 1),
+        L('motor_motosserra', 0.12, 1, 1),
+        L('motor_eletrico', 0.1, 1, 1),
+        L('pilha', 0.35, 1, 4),
+        L('lanterna_dinamo', 0.16, 1, 1),
+        L('refletor', 0.08, 1, 1),
+        L('soldador', 0.07, 1, 1),
+        L('fole', 0.12, 1, 1)
+      ],
+      veiculos: [V('zil130_quebrado', 0.12), V('kamaz_quebrado', 0.08)],
+      bloqueios: [
+        B('Pé de Cabra', 'Caixotes industriais lacrados', 0.3),
+        B('Serra', 'Grade do almoxarifado técnico', 0.25)
+      ]
+    },
+
+    escola_biblioteca: {
+      nome: 'Escola / Biblioteca',
+      icone: '📚',
+      tempoMin: 20,
+      perigo: 0.15,
+      inimigos: ['rato_mutante', 'saqueador'],
+      loot: [
+        L('livro', 0.65, 1, 3),
+        L('revista', 0.72, 1, 4),
+        L('papel', 0.78, 3, 10),
+        L('cola', 0.55, 1, 4),
+        L('fita_isolante', 0.4, 1, 3),
+        L('trapos_limpos', 0.38, 1, 4),
+        L('linha', 0.35, 2, 6),
+        L('mochila_simples', 0.2, 1, 1),
+        L('mochila_turista', 0.07, 1, 1),
+        L('pilha', 0.28, 1, 3),
+        L('fosforos', 0.35, 2, 6),
+        L('torradas', 0.28, 1, 2),
+        L('maca', 0.25, 1, 2)
+      ],
+      veiculos: [V('bicicleta_quebrada', 0.48)],
+      bloqueios: [
+        B('Pé de Cabra', 'Sala da direção trancada', 0.24),
+        B('Fogo', 'Mofo espesso e ninhos bloqueando o arquivo', 0.16)
+      ]
+    }
+  };
+
+  // ======================================================================== Coleta em mapa aberto (biomas de terreno.js)
+  const BIOMAS_COLETA = {
+    floresta: {
+      nome: 'Floresta',
+      icone: '🌲',
+      tempoMin: 20,
+      perigo: 0.18,
+      inimigos: ['lobo', 'javali', 'urso'],
+      loot: [
+        L('graveto', 0.85, 2, 6),
+        L('graveto_longo', 0.55, 1, 3),
+        L('lenha', 0.5, 1, 3),
+        L('tronco', 0.35, 1, 2),
+        L('cogumelo', 0.55, 1, 4),
+        L('fungos_medicinais', 0.22, 1, 2),
+        L('morango', 0.38, 2, 6),
+        L('maca', 0.28, 1, 3),
+        L('musgo', 0.45, 1, 4),
+        L('ervas', 0.48, 1, 4),
+        L('ervas_raras', 0.12, 1, 2),
+        L('urtiga', 0.35, 1, 3),
+        L('mel', 0.1, 1, 1),
+        L('silex', 0.28, 1, 2)
+      ]
+    },
+    campo: {
+      nome: 'Campo Aberto',
+      icone: '🌾',
+      tempoMin: 15,
+      perigo: 0.12,
+      inimigos: ['rato_mutante', 'cao_selvagem', 'javali'],
+      loot: [
+        L('graveto', 0.65, 1, 4),
+        L('pedra', 0.6, 1, 3),
+        L('silex', 0.42, 1, 3),
+        L('terra', 0.55, 1, 3),
+        L('fibras', 0.55, 2, 6),
+        L('dente_leao', 0.5, 2, 5),
+        L('tanchagem', 0.42, 1, 4),
+        L('urtiga', 0.38, 1, 3),
+        L('ervas', 0.45, 1, 4),
+        L('trigo', 0.2, 1, 3),
+        L('milho', 0.18, 1, 3),
+        L('batata', 0.18, 1, 3),
+        L('ovo', 0.14, 1, 2)
+      ]
+    },
+    pantano: {
+      nome: 'Pântano',
+      icone: '🌿',
+      tempoMin: 25,
+      perigo: 0.26,
+      inimigos: ['sanguessuga', 'javali_mutante', 'cao_radioativo'],
+      loot: [
+        L('agua_suja', 0.85, 2, 5),
+        L('musgo', 0.7, 2, 6),
+        L('oxicoco', 0.55, 3, 8),
+        L('cogumelo', 0.5, 2, 5),
+        L('fungos_medicinais', 0.35, 1, 3),
+        L('ervas', 0.5, 2, 5),
+        L('ervas_raras', 0.22, 1, 3),
+        L('terra', 0.5, 1, 4),
+        L('graveto', 0.55, 1, 4)
+      ]
+    },
+    estrada: {
+      nome: 'Beira de Estrada',
+      icone: '🛣️',
+      tempoMin: 15,
+      perigo: 0.14,
+      inimigos: ['cao_selvagem', 'saqueador'],
+      loot: [
+        L('pedra', 0.65, 1, 4),
+        L('silex', 0.4, 1, 2),
+        L('sucata_metal', 0.48, 1, 5),
+        L('garrafa', 0.38, 1, 2),
+        L('lata', 0.42, 1, 3),
+        L('trapos', 0.35, 1, 3),
+        L('pecas_borracha', 0.22, 1, 2),
+        L('parafuso', 0.25, 1, 3)
+      ]
+    },
+    agua: {
+      nome: 'Margem d\'Água',
+      icone: '💧',
+      tempoMin: 20,
+      perigo: 0.1,
+      inimigos: ['rato_mutante', 'sanguessuga'],
+      loot: [
+        L('agua_suja', 0.95, 3, 8),
+        L('peixe_fresco', 0.35, 1, 3),
+        L('pedra', 0.6, 1, 3),
+        L('silex', 0.45, 1, 3),
+        L('terra', 0.5, 1, 3),
+        L('musgo', 0.4, 1, 3)
+      ]
+    }
+  };
+
+  // ======================================================================== 34 Tipos de local do mapa
   globalThis.TIPOS_LOCAIS = {
-    // ------------------------------------------------------------ assentamentos
+    // ------------------------------------------------------------ assentamentos (abrem visão de cidade com prédios)
     cidade: {
       nome: 'Cidade', grupo: 'assentamento', nivel: 1,
-      loot: []
+      assentamento: true, qtdPredios: 11, radiacao: 5, perigo: 0.22,
+      prediosPool: ['casa_intacta', 'casa_intacta', 'ruinas', 'ruinas', 'farmacia_hospital', 'delegacia_militar', 'garagem_oficina', 'garagem_oficina', 'obra_fabrica', 'obra_fabrica', 'escola_biblioteca'],
+      loot: [
+        L('carne_enlatada', 0.5, 1, 2), L('sucata_metal', 0.7, 3, 10), L('trapos_limpos', 0.5, 2, 5),
+        L('fosforos', 0.5, 3, 8), L('bandagem_esteril', 0.4, 1, 3), L('gasolina', 0.4, 300, 1200)
+      ]
     },
     cidade_fantasma: {
       nome: 'Cidade abandonada', grupo: 'assentamento', nivel: 1,
-      loot: []
+      assentamento: true, qtdPredios: 13, radiacao: 14, perigo: 0.32,
+      prediosPool: ['ruinas', 'ruinas', 'casa_intacta', 'farmacia_hospital', 'farmacia_hospital', 'delegacia_militar', 'delegacia_militar', 'garagem_oficina', 'obra_fabrica', 'obra_fabrica', 'escola_biblioteca', 'escola_biblioteca', 'garagem_oficina'],
+      loot: [
+        L('sucata_metal', 0.75, 5, 14), L('pecas_complexas', 0.35, 1, 3), L('antibioticos', 0.3, 1, 2),
+        L('gp5', 0.25, 1, 1), L('municao_fuzil_assalto', 0.35, 5, 15), L('livro', 0.45, 1, 3)
+      ]
     },
     vila: {
       nome: 'Vila', grupo: 'assentamento', nivel: 3,
-      loot: []
+      assentamento: true, qtdPredios: 7, radiacao: 2, perigo: 0.16,
+      prediosPool: ['casa_intacta', 'casa_intacta', 'ruinas', 'garagem_oficina', 'farmacia_hospital', 'obra_fabrica', 'escola_biblioteca'],
+      loot: [
+        L('carne_enlatada', 0.45, 1, 2), L('farinha', 0.4, 1, 2), L('fosforos', 0.5, 2, 6),
+        L('prego', 0.5, 2, 8), L('lenha', 0.55, 2, 5), L('sabao', 0.35, 1, 2)
+      ]
     },
     vilarejo: {
       nome: 'Vilarejo', grupo: 'assentamento', nivel: 4,
-      loot: []
+      assentamento: true, qtdPredios: 4, radiacao: 1, perigo: 0.12,
+      prediosPool: ['casa_intacta', 'casa_intacta', 'ruinas', 'garagem_oficina', 'escola_biblioteca'],
+      loot: [
+        L('batata', 0.45, 2, 5), L('lenha', 0.6, 2, 5), L('trapos', 0.55, 2, 5),
+        L('fosforos', 0.45, 2, 6), L('sal', 0.4, 1, 3), L('panela', 0.22, 1, 1)
+      ]
     },
     aldeia_abandonada: {
       nome: 'Aldeia abandonada', grupo: 'assentamento', nivel: 2,
-      loot: []
+      assentamento: true, qtdPredios: 5, radiacao: 6, perigo: 0.2,
+      prediosPool: ['ruinas', 'ruinas', 'casa_intacta', 'garagem_oficina', 'obra_fabrica', 'farmacia_hospital'],
+      loot: [
+        L('lenha', 0.65, 2, 6), L('tijolo', 0.6, 3, 8), L('sucata_metal', 0.65, 3, 10),
+        L('moedas_antigas', 0.25, 2, 6), L('trapos', 0.55, 2, 5), L('garrafa', 0.45, 1, 3)
+      ]
     },
 
-    // ------------------------------------------------------------ lugares da usina e da Zona
+    // ------------------------------------------------------------ lugares da usina e da Zona (resetam em ~28 dias)
     usina: {
       nome: 'Usina nuclear', grupo: 'radiacao', nivel: 1,
-      loot: []
+      especial: true, radiacao: 45, perigo: 0.45, inimigos: ['mercenario', 'mutante_zona', 'sanguessuga'],
+      bloqueios: [B('Serra', 'Comporta de contenção travada', 0.5), B('Gazua', 'Painel de controle blindado', 0.4)],
+      loot: [
+        L('pecas_avancadas', 0.65, 2, 6), L('capacitor', 0.45, 1, 3), L('bateria_nuclear', 0.25, 1, 1),
+        L('liga_titanio', 0.4, 2, 6), L('aco', 0.6, 4, 12), L('cobre', 0.65, 4, 10),
+        L('cabos_eletricos', 0.7, 4, 10), L('traje_protecao', 0.1, 1, 1), L('mascara_elite', 0.14, 1, 1),
+        L('farmacos', 0.45, 1, 3), L('balsamo', 0.35, 1, 2), L('cofre_grande', 0.35, 1, 1)
+      ]
     },
     radar: {
       nome: 'Radar', grupo: 'militar', nivel: 1,
-      loot: []
+      especial: true, radiacao: 22, perigo: 0.38, inimigos: ['mercenario', 'bandido_armado', 'mutante_zona'],
+      bloqueios: [B('Pé de Cabra', 'Escotilha técnica da antena', 0.4), B('Gazua', 'Sala de comando trancada', 0.35)],
+      loot: [
+        L('cabos_eletricos', 0.8, 5, 14), L('cobre', 0.65, 3, 9), L('aluminio', 0.6, 3, 8),
+        L('pecas_avancadas', 0.45, 1, 4), L('capacitor', 0.35, 1, 2), L('motor_eletrico', 0.3, 1, 1),
+        L('svd', 0.12, 1, 1), L('ak74', 0.22, 1, 1), L('municao_rifle', 0.45, 6, 16),
+        L('cofre_medio', 0.3, 1, 1)
+      ]
     },
     deposito_radioativo: {
       nome: 'Depósito radioativo', grupo: 'radiacao', nivel: 2,
-      loot: []
+      especial: true, radiacao: 34, perigo: 0.35, inimigos: ['cao_radioativo', 'javali_mutante', 'mutante_zona'],
+      bloqueios: [B('Serra', 'Contêiner selado com barras de aço', 0.45)],
+      loot: [
+        L('chumbo', 0.75, 150, 500), L('sucata_chumbo', 0.65, 2, 6), L('acido_sulfurico', 0.55, 1, 4),
+        L('solucao_eletrolitica', 0.4, 1, 3), L('bateria_nuclear', 0.15, 1, 1), L('barril', 0.35, 1, 2),
+        L('filtro_avancado', 0.4, 1, 2), L('pmg', 0.22, 1, 1), L('farmacos', 0.3, 1, 2),
+        L('pecas_complexas', 0.5, 2, 5)
+      ]
     },
     cemiterio_veiculos: {
       nome: 'Cemitério de veículos', grupo: 'industrial', nivel: 3,
-      loot: []
+      radiacao: 18, perigo: 0.26, inimigos: ['cao_radioativo', 'bandido_armado', 'sanguessuga'],
+      veiculos: [
+        V('gaz66_quebrado', 0.45), V('zil130_quebrado', 0.45), V('kamaz_quebrado', 0.35),
+        V('kraz255_quebrado', 0.25), V('uaz469_quebrado', 0.4), V('uaz452_quebrada', 0.38),
+        V('bav485_destroco', 0.22), V('brdm2_destroco', 0.2), V('mi8_quebrado', 0.15)
+      ],
+      loot: [
+        L('pecas_automotivas', 0.8, 3, 9), L('pecas_aviacao', 0.35, 2, 6), L('sucata_metal', 0.85, 10, 25),
+        L('sucata_aluminio', 0.65, 3, 10), L('bateria_carro_quebrada', 0.6, 1, 3), L('pneu', 0.55, 1, 4),
+        L('diesel', 0.5, 800, 3000), L('oleo_maquina', 0.65, 150, 500), L('motor_diesel_quebrado', 0.28, 1, 1),
+        L('motor_gasolina_quebrado', 0.32, 1, 1), L('turbina', 0.1, 1, 1)
+      ]
     },
     floresta_vermelha: {
       nome: 'Floresta morta', grupo: 'radiacao', nivel: 2,
-      loot: []
+      especial: true, aberto: true, radiacao: 32, perigo: 0.42, inimigos: ['javali_mutante', 'cao_radioativo', 'mutante_zona', 'sanguessuga'],
+      bloqueios: [B('Herbicida', 'Cipós mutantes bloqueando a clareira', 0.35)],
+      loot: [
+        L('fungos_medicinais', 0.7, 2, 6), L('ervas_raras', 0.65, 2, 5), L('linfa_mutante', 0.55, 1, 4),
+        L('sangue_mutante', 0.45, 1, 3), L('quitina', 0.45, 3, 10), L('lenha', 0.6, 2, 6),
+        L('tronco', 0.45, 1, 3), L('musgo', 0.6, 2, 6)
+      ]
     },
 
     // ------------------------------------------------------------ militar
     base_militar: {
       nome: 'Base militar', grupo: 'militar', nivel: 2,
-      loot: []
+      especial: true, radiacao: 6, perigo: 0.38, inimigos: ['bandido_armado', 'mercenario', 'mutante_zona'],
+      veiculos: [V('uaz469_quebrado', 0.38), V('gaz66_quebrado', 0.35), V('kraz255_quebrado', 0.18), V('t72_destroco', 0.2), V('bav485_destroco', 0.16)],
+      bloqueios: [B('Serra', 'Portão reforçado do arsenal', 0.42), B('Explosivo Plástico', 'Bunker de munições selado', 0.2)],
+      loot: [
+        L('municao_fuzil_assalto', 0.7, 10, 28), L('municao_rifle', 0.55, 8, 20), L('municao_pistola', 0.6, 10, 24),
+        L('cartucho_escopeta', 0.5, 6, 14), L('pg7', 0.12, 1, 2), L('polvora', 0.65, 10, 25),
+        L('pecas_arma', 0.68, 2, 6), L('ak74', 0.24, 1, 1), L('akm', 0.16, 1, 1),
+        L('rpk74', 0.12, 1, 1), L('svd', 0.08, 1, 1), L('rpg7', 0.05, 1, 1),
+        L('uniforme_blindado', 0.26, 1, 1), L('gp7', 0.25, 1, 1), L('pmg', 0.18, 1, 1),
+        L('mochila_expedicao', 0.08, 1, 1), L('explosivo_plastico', 0.2, 1, 2), L('cofre_medio', 0.3, 1, 1),
+        L('cofre_grande', 0.15, 1, 1), L('diesel', 0.45, 1000, 3500)
+      ]
     },
     posto_controle: {
       nome: 'Posto de controle', grupo: 'militar', nivel: 2,
-      loot: []
+      radiacao: 3, perigo: 0.26, inimigos: ['saqueador', 'bandido_armado'],
+      veiculos: [V('uaz469_quebrado', 0.25), V('vaz2101_quebrado', 0.2)],
+      bloqueios: [B('Pé de Cabra', 'Guarita militar trancada', 0.3)],
+      loot: [
+        L('municao_pistola', 0.6, 6, 16), L('municao_fuzil_assalto', 0.45, 6, 16), L('cartucho_escopeta', 0.35, 4, 8),
+        L('makarov', 0.25, 1, 1), L('aks74u', 0.16, 1, 1), L('pecas_arma', 0.42, 1, 3),
+        L('uniforme_reforcado', 0.25, 1, 1), L('gp5', 0.24, 1, 1), L('bandagem_esteril', 0.5, 1, 3),
+        L('carne_enlatada', 0.45, 1, 2), L('lanterna_pilha', 0.22, 1, 1), L('gazua', 0.18, 1, 2)
+      ]
     },
     bunker: {
       nome: 'Abrigo', grupo: 'militar', nivel: 3,
-      loot: []
+      especial: true, radiacao: 4, perigo: 0.32, inimigos: ['mercenario', 'mutante_zona'],
+      bloqueios: [B('Explosivo Plástico', 'Escotilha hermética de aço', 0.28), B('Serra', 'Trava mecânica enferrujada', 0.4)],
+      loot: [
+        L('carne_enlatada', 0.7, 2, 5), L('agua_limpa', 0.7, 2, 6), L('antibioticos', 0.45, 1, 3),
+        L('carvao_ativado', 0.6, 3, 8), L('gp7', 0.32, 1, 1), L('pmg', 0.25, 1, 1),
+        L('filtro_avancado', 0.4, 1, 3), L('municao_fuzil_assalto', 0.5, 8, 22), L('akms', 0.16, 1, 1),
+        L('pecas_avancadas', 0.35, 1, 3), L('cofre_medio', 0.35, 1, 1), L('pilha', 0.5, 2, 6),
+        L('holofote', 0.1, 1, 1)
+      ]
     },
     acampamento_saqueadores: {
       nome: 'Acampamento de saqueadores', grupo: 'militar', nivel: 4,
-      loot: []
+      aberto: true, radiacao: 1, perigo: 0.65, inimigos: ['saqueador', 'bandido_armado'],
+      veiculos: [V('motocicleta_quebrada', 0.32), V('zaz968_quebrado', 0.22)],
+      bloqueios: [B('Gazua', 'Baú de espólios acorrentado', 0.35)],
+      loot: [
+        L('gazua', 0.45, 1, 3), L('municao_pistola', 0.55, 5, 14), L('cartucho_escopeta', 0.48, 3, 10),
+        L('cartucho_caseiro', 0.5, 4, 12), L('molotov', 0.35, 1, 2), L('granada_polvora', 0.25, 1, 2),
+        L('ppsh41', 0.18, 1, 1), L('toz34', 0.15, 1, 1), L('armadura_estrada', 0.18, 1, 1),
+        L('carne_enlatada', 0.5, 1, 3), L('aguardente', 0.45, 1, 2), L('gasolina', 0.45, 400, 1500),
+        L('tabaco', 0.4, 2, 5), L('fosforos', 0.55, 3, 10)
+      ]
     },
 
     // ------------------------------------------------------------ indústria e transporte
     estacao_trem: {
       nome: 'Estação de trem', grupo: 'industrial', nivel: 3,
-      loot: []
+      radiacao: 3, perigo: 0.22, inimigos: ['saqueador', 'bandido_armado', 'cao_selvagem'],
+      veiculos: [V('zil130_quebrado', 0.2), V('uaz452_quebrada', 0.18)],
+      bloqueios: [B('Pé de Cabra', 'Vagão de carga lacrado', 0.4)],
+      loot: [
+        L('carvao', 0.7, 4, 12), L('ferro', 0.45, 2, 6), L('aco', 0.25, 1, 4),
+        L('sucata_metal', 0.75, 6, 16), L('diesel', 0.48, 800, 2800), L('oleo_maquina', 0.55, 100, 350),
+        L('pecas_complexas', 0.35, 1, 3), L('parafuso', 0.6, 4, 10), L('pe_cabra_ferro', 0.28, 1, 1),
+        L('kit_ferro', 0.2, 1, 1), L('lanterna_bateria', 0.2, 1, 1), L('cimento', 0.22, 1, 2)
+      ]
     },
     porto: {
       nome: 'Porto fluvial', grupo: 'industrial', nivel: 3,
-      loot: []
+      radiacao: 3, perigo: 0.2, inimigos: ['saqueador', 'sanguessuga'],
+      veiculos: [V('zil130_quebrado', 0.18), V('bav485_destroco', 0.12)],
+      bloqueios: [B('Serra', 'Contêiner portuário trancado', 0.35)],
+      loot: [
+        L('corda', 0.7, 2, 6), L('lona', 0.55, 1, 4), L('barril', 0.3, 1, 2),
+        L('diesel', 0.5, 800, 2600), L('gasolina', 0.45, 500, 1800), L('oleo_maquina', 0.5, 100, 300),
+        L('peixe_salgado', 0.4, 1, 3), L('vara_pesca', 0.35, 1, 1), L('pecas_moto', 0.38, 1, 4),
+        L('chapa_metal', 0.45, 1, 4), L('arame', 0.55, 3, 8)
+      ]
     },
     aerodromo: {
       nome: 'Aeródromo', grupo: 'industrial', nivel: 3,
-      loot: []
+      radiacao: 4, perigo: 0.3, inimigos: ['bandido_armado', 'mercenario'],
+      veiculos: [V('mi8_quebrado', 0.32), V('kamaz_quebrado', 0.22), V('uaz469_quebrado', 0.25)],
+      bloqueios: [B('Serra', 'Hangar principal trancado', 0.4)],
+      loot: [
+        L('pecas_aviacao', 0.75, 3, 8), L('aluminio', 0.65, 3, 8), L('sucata_aluminio', 0.75, 4, 12),
+        L('liga_titanio', 0.25, 1, 4), L('turbina', 0.18, 1, 1), L('diesel', 0.6, 1200, 4000),
+        L('oleo_maquina', 0.65, 200, 600), L('cabos_eletricos', 0.6, 3, 8), L('pecas_avancadas', 0.3, 1, 3),
+        L('refletor', 0.22, 1, 1), L('luneta', 0.18, 1, 1)
+      ]
     },
     posto_gasolina: {
       nome: 'Posto de gasolina', grupo: 'industrial', nivel: 4,
-      loot: []
+      radiacao: 2, perigo: 0.2, inimigos: ['saqueador', 'cao_selvagem'],
+      veiculos: [V('vaz2101_quebrado', 0.32), V('zaz968_quebrado', 0.3), V('gaz24_quebrado', 0.2), V('zil130_quebrado', 0.15)],
+      bloqueios: [B('Pé de Cabra', 'Porta da loja de conveniência', 0.28)],
+      loot: [
+        L('gasolina', 0.8, 800, 3200), L('diesel', 0.6, 800, 3000), L('oleo_maquina', 0.68, 100, 400),
+        L('pecas_automotivas', 0.48, 1, 4), L('pneu', 0.38, 1, 2), L('vela_ignicao', 0.45, 1, 4),
+        L('bateria_carro_quebrada', 0.35, 1, 1), L('mangueira', 0.42, 1, 2), L('fita_isolante', 0.5, 2, 5),
+        L('carne_enlatada', 0.35, 1, 2), L('fosforos', 0.45, 2, 6)
+      ]
     },
     fabrica: {
       nome: 'Fábrica', grupo: 'industrial', nivel: 4,
-      loot: []
+      radiacao: 4, perigo: 0.26, inimigos: ['saqueador', 'bandido_armado', 'cao_radioativo'],
+      veiculos: [V('zil130_quebrado', 0.22), V('kamaz_quebrado', 0.15)],
+      bloqueios: [B('Serra', 'Portão da linha de montagem', 0.36), B('Pé de Cabra', 'Almoxarifado industrial', 0.3)],
+      loot: [
+        L('pecas_basicas', 0.65, 2, 6), L('pecas_complexas', 0.42, 1, 4), L('pecas_avancadas', 0.16, 1, 2),
+        L('chapa_metal', 0.6, 2, 5), L('cano_ferro', 0.55, 2, 5), L('ferro', 0.5, 2, 6),
+        L('aco', 0.28, 1, 4), L('cobre', 0.35, 1, 4), L('aluminio', 0.35, 1, 4),
+        L('parafuso', 0.7, 5, 15), L('mola', 0.5, 2, 6), L('cimento', 0.32, 1, 2),
+        L('tijolo_refratario', 0.38, 2, 6), L('motor_eletrico', 0.2, 1, 1), L('motor_eletrico_grande', 0.08, 1, 1),
+        L('soldador', 0.12, 1, 1), L('bigorna', 0.06, 1, 1), L('fole', 0.18, 1, 1)
+      ]
     },
     subestacao: {
       nome: 'Subestação elétrica', grupo: 'industrial', nivel: 4,
-      loot: []
+      radiacao: 3, perigo: 0.2, inimigos: ['cao_selvagem', 'saqueador'],
+      bloqueios: [B('Serra', 'Grade de alta tensão', 0.38)],
+      loot: [
+        L('cabos_eletricos', 0.85, 4, 12), L('sucata_cobre', 0.75, 3, 9), L('cobre', 0.55, 2, 6),
+        L('aluminio', 0.45, 2, 5), L('fita_isolante', 0.65, 3, 8), L('capacitor', 0.24, 1, 2),
+        L('motor_eletrico', 0.25, 1, 1), L('motor_eletrico_grande', 0.1, 1, 1), L('bateria_carro', 0.16, 1, 1),
+        L('pilha', 0.5, 2, 6), L('refletor', 0.18, 1, 1), L('oleo_maquina', 0.4, 100, 300)
+      ]
     },
     torre_radio: {
       nome: 'Torre de rádio', grupo: 'industrial', nivel: 4,
-      loot: []
+      radiacao: 2, perigo: 0.15, inimigos: ['cao_selvagem', 'saqueador'],
+      bloqueios: [B('Gazua', 'Abrigo de transmissores trancado', 0.3)],
+      loot: [
+        L('cabos_eletricos', 0.75, 3, 8), L('sucata_cobre', 0.6, 2, 6), L('arame', 0.65, 3, 8),
+        L('pilha', 0.6, 2, 6), L('lanterna_dinamo', 0.25, 1, 1), L('lanterna_pilha', 0.25, 1, 1),
+        L('pecas_complexas', 0.3, 1, 2), L('capacitor', 0.15, 1, 1), L('parafuso', 0.5, 3, 8)
+      ]
     },
     lixao: {
       nome: 'Lixão', grupo: 'industrial', nivel: 4,
-      loot: []
+      aberto: true, radiacao: 7, perigo: 0.25, inimigos: ['rato_mutante', 'cao_selvagem', 'cao_radioativo'],
+      veiculos: [V('bicicleta_quebrada', 0.4), V('zaz968_quebrado', 0.25)],
+      bloqueios: [B('Pá', 'Monte de sucata soterrada', 0.35)],
+      loot: [
+        L('sucata_metal', 0.85, 6, 18), L('sucata_aluminio', 0.5, 2, 6), L('sucata_cobre', 0.4, 1, 5),
+        L('sucata_chumbo', 0.35, 1, 3), L('plastico', 0.7, 2, 7), L('garrafa', 0.65, 2, 6),
+        L('lata', 0.7, 2, 7), L('trapos', 0.65, 3, 8), L('pecas_borracha', 0.5, 2, 5),
+        L('bateria_carro_quebrada', 0.35, 1, 1), L('carrinho_construcao', 0.18, 1, 1), L('gazua', 0.2, 1, 2)
+      ]
     },
     pedreira: {
       nome: 'Pedreira', grupo: 'industrial', nivel: 4,
-      loot: []
+      aberto: true, radiacao: 3, perigo: 0.2, inimigos: ['lobo', 'bandido_armado'],
+      veiculos: [V('kamaz_quebrado', 0.18), V('kraz255_quebrado', 0.14)],
+      bloqueios: [B('Explosivo Plástico', 'Veio mineral bloqueado por rocha', 0.22), B('Pá', 'Cascalho desmoronado', 0.3)],
+      loot: [
+        L('pedra', 0.9, 5, 15), L('silex', 0.7, 3, 8), L('carvao', 0.55, 3, 8),
+        L('enxofre', 0.48, 3, 8), L('salitre', 0.45, 3, 8), L('minerio_titanio', 0.28, 2, 6),
+        L('cimento', 0.35, 1, 3), L('pa_ferro', 0.25, 1, 1), L('explosivo_plastico', 0.14, 1, 2),
+        L('diesel', 0.35, 600, 2000)
+      ]
     },
     madeireira: {
       nome: 'Madeireira', grupo: 'industrial', nivel: 4,
-      loot: []
+      radiacao: 1, perigo: 0.18, inimigos: ['lobo', 'urso', 'saqueador'],
+      veiculos: [V('gaz66_quebrado', 0.2), V('zil130_quebrado', 0.2)],
+      loot: [
+        L('tronco', 0.85, 3, 8), L('tabua', 0.8, 4, 12), L('lenha', 0.85, 4, 12),
+        L('prego', 0.6, 5, 15), L('corda', 0.5, 2, 5), L('lixa', 0.5, 2, 5),
+        L('motor_motosserra', 0.28, 1, 1), L('machado_ferro', 0.3, 1, 1), L('serra_metal', 0.2, 1, 1),
+        L('gasolina', 0.45, 400, 1400), L('oleo_maquina', 0.45, 100, 300)
+      ]
     },
     hospital: {
       nome: 'Hospital', grupo: 'assentamento', nivel: 4,
-      loot: []
+      radiacao: 6, perigo: 0.26, inimigos: ['cao_radioativo', 'saqueador', 'sanguessuga'],
+      veiculos: [V('uaz452_quebrada', 0.28)],
+      bloqueios: [B('Gazua', 'Farmácia central do hospital trancada', 0.4), B('Pé de Cabra', 'Ala cirúrgica interditada', 0.3)],
+      loot: [
+        L('bandagem_esteril', 0.8, 2, 6), L('carvao_ativado', 0.72, 3, 8), L('antibioticos', 0.42, 1, 3),
+        L('analgesico', 0.48, 1, 3), L('pomada_curativa', 0.4, 1, 3), L('estimulante', 0.25, 1, 2),
+        L('balsamo', 0.14, 1, 1), L('farmacos', 0.1, 1, 1), L('alcool', 0.68, 150, 500),
+        L('agua_destilada', 0.55, 2, 5), L('gp5', 0.25, 1, 1), L('trapos_limpos', 0.6, 3, 8),
+        L('cofre_pequeno', 0.2, 1, 1)
+      ]
     },
     bombeiros: {
       nome: 'Posto de bombeiros', grupo: 'industrial', nivel: 3,
-      loot: []
+      radiacao: 3, perigo: 0.2, inimigos: ['saqueador', 'cao_selvagem'],
+      veiculos: [V('zil130_quebrado', 0.32), V('gaz66_quebrado', 0.22)],
+      bloqueios: [B('Pé de Cabra', 'Armário de equipamentos de resgate', 0.3)],
+      loot: [
+        L('machado_ferro', 0.45, 1, 1), L('machado_aco', 0.14, 1, 1), L('pe_cabra_ferro', 0.42, 1, 1),
+        L('pa_ferro', 0.35, 1, 1), L('lona', 0.65, 2, 6), L('corda', 0.65, 2, 6),
+        L('mangueira', 0.7, 2, 5), L('gp5', 0.35, 1, 1), L('gp7', 0.18, 1, 1),
+        L('bandagem_esteril', 0.5, 1, 4), L('uniforme_reforcado', 0.28, 1, 1), L('lanterna_bateria', 0.28, 1, 1),
+        L('diesel', 0.45, 600, 2200)
+      ]
     },
 
     // ------------------------------------------------------------ campo e floresta
     fazenda: {
       nome: 'Fazenda coletiva', grupo: 'natureza', nivel: 4,
-      loot: []
+      radiacao: 1, perigo: 0.15, inimigos: ['cao_selvagem', 'javali', 'rato_mutante'],
+      veiculos: [V('bicicleta_quebrada', 0.3), V('gaz66_quebrado', 0.16), V('zil130_quebrado', 0.16)],
+      loot: [
+        L('trigo', 0.65, 3, 8), L('milho', 0.6, 3, 8), L('batata', 0.65, 3, 9),
+        L('legumes', 0.55, 2, 6), L('repolho', 0.48, 1, 4), L('maca', 0.45, 2, 6),
+        L('tabaco', 0.32, 2, 5), L('salitre', 0.5, 3, 8), L('herbicida', 0.35, 1, 3),
+        L('fermento', 0.35, 1, 3), L('ovo', 0.35, 2, 5), L('leite', 0.22, 1, 2),
+        L('queijo', 0.2, 1, 2), L('mel', 0.18, 1, 2), L('corda', 0.45, 1, 4),
+        L('pa_ferro', 0.22, 1, 1), L('barril', 0.18, 1, 1)
+      ]
     },
     colonia_ferias: {
       nome: 'Colônia de férias', grupo: 'natureza', nivel: 4,
-      loot: []
+      radiacao: 2, perigo: 0.16, inimigos: ['cao_selvagem', 'lobo', 'saqueador'],
+      veiculos: [V('bicicleta_quebrada', 0.42), V('uaz452_quebrada', 0.14)],
+      loot: [
+        L('carne_enlatada', 0.5, 1, 3), L('agua_limpa', 0.5, 1, 3), L('mochila_simples', 0.28, 1, 1),
+        L('mochila_turista', 0.14, 1, 1), L('fosforos', 0.6, 3, 10), L('lanterna_pilha', 0.25, 1, 1),
+        L('pilha', 0.4, 1, 4), L('bandagem_esteril', 0.45, 1, 3), L('vara_pesca', 0.3, 1, 1),
+        L('panela', 0.3, 1, 1), L('livro', 0.35, 1, 2), L('revista', 0.45, 1, 3),
+        L('herbicida', 0.18, 1, 2)
+      ]
     },
     cabana_cacador: {
       nome: 'Cabana de caçador', grupo: 'natureza', nivel: 4,
-      loot: []
+      radiacao: 1, perigo: 0.18, inimigos: ['lobo', 'javali', 'urso'],
+      bloqueios: [B('Gazua', 'Armário de caça trancado', 0.25)],
+      loot: [
+        L('izh18', 0.3, 1, 1), L('toz34', 0.18, 1, 1), L('cartucho_escopeta', 0.6, 4, 12),
+        L('municao_rifle', 0.35, 3, 8), L('polvora', 0.5, 5, 15), L('chumbo', 0.5, 40, 120),
+        L('faca_ferro', 0.35, 1, 1), L('machado_ferro', 0.25, 1, 1), L('pele_crua', 0.5, 1, 3),
+        L('carne_salgada', 0.45, 1, 3), L('banha', 0.35, 1, 2), L('sal', 0.5, 2, 5),
+        L('fosforos', 0.65, 4, 12), L('lenha', 0.7, 3, 7), L('aguardente', 0.3, 1, 2)
+      ]
     },
     torre_vigia: {
       nome: 'Torre de vigia', grupo: 'natureza', nivel: 4,
-      loot: []
+      radiacao: 1, perigo: 0.14, inimigos: ['lobo', 'saqueador'],
+      loot: [
+        L('luneta', 0.25, 1, 1), L('lanterna_pilha', 0.32, 1, 1), L('lanterna_dinamo', 0.22, 1, 1),
+        L('pilha', 0.45, 1, 4), L('corda', 0.55, 1, 4), L('municao_rifle', 0.35, 3, 8),
+        L('berdan', 0.16, 1, 1), L('agua_limpa', 0.45, 1, 2), L('fosforos', 0.5, 3, 8),
+        L('bandagem_esteril', 0.35, 1, 2)
+      ]
     },
 
     // ------------------------------------------------------------ água
     riacho: {
       nome: 'Riacho', grupo: 'agua', nivel: 4,
-      loot: []
+      aberto: true, radiacao: 0, perigo: 0.08, inimigos: ['rato_mutante', 'javali'],
+      loot: [
+        L('agua_suja', 0.98, 4, 10), L('peixe_fresco', 0.4, 1, 3), L('pedra', 0.65, 1, 4),
+        L('silex', 0.55, 1, 3), L('musgo', 0.4, 1, 3), L('ervas', 0.35, 1, 3)
+      ]
     },
     rio: {
       nome: 'Rio', grupo: 'agua', nivel: 4,
-      loot: []
+      aberto: true, radiacao: 1, perigo: 0.1, inimigos: ['sanguessuga', 'javali'],
+      loot: [
+        L('agua_suja', 0.98, 5, 12), L('peixe_fresco', 0.55, 1, 4), L('pedra', 0.55, 1, 4),
+        L('silex', 0.45, 1, 3), L('terra', 0.5, 1, 4), L('garrafa', 0.25, 1, 2)
+      ]
     },
     lago: {
       nome: 'Lago', grupo: 'agua', nivel: 4,
-      loot: []
+      aberto: true, radiacao: 1, perigo: 0.12, inimigos: ['sanguessuga', 'lobo'],
+      loot: [
+        L('agua_suja', 0.98, 5, 12), L('peixe_fresco', 0.6, 1, 4), L('musgo', 0.45, 1, 4),
+        L('tanchagem', 0.4, 1, 3), L('terra', 0.45, 1, 3), L('vara_pesca', 0.12, 1, 1)
+      ]
     },
     pantano: {
       nome: 'Pântano', grupo: 'agua', nivel: 4,
-      loot: []
+      aberto: true, radiacao: 3, perigo: 0.25, inimigos: ['sanguessuga', 'javali_mutante', 'cao_radioativo'],
+      loot: [
+        L('agua_suja', 0.95, 4, 10), L('musgo', 0.75, 2, 6), L('oxicoco', 0.6, 3, 9),
+        L('fungos_medicinais', 0.4, 1, 3), L('cogumelo', 0.55, 2, 5), L('ervas', 0.55, 2, 5),
+        L('ervas_raras', 0.25, 1, 3), L('terra', 0.55, 2, 5)
+      ]
     }
   };
 
@@ -207,4 +849,6 @@
     t.id = id;
     t.icone = ICONES[id];
   }
+
+  Object.assign(globalThis, { PREDIOS_CIDADE, BIOMAS_COLETA });
 })();

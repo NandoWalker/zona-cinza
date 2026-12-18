@@ -1,48 +1,106 @@
-// Veículos: montados (saem das receitas da Bancada) e quebrados (objetos achados no mapa para desmontar).
-// Só dados, ainda sem uso no jogo e ainda sem lugar no mapa.
+// Veículos: montados (saem das receitas da Bancada e são usados na Viagem) e quebrados (achados no mapa para desmontar).
+//
+// Veículo montado (VEICULOS[id]):
+//   vel     -> velocidade km/h por terreno { agua, estrada, campo, floresta, pantano }
+//   carga   -> bônus de capacidade de peso (kg) quando equipado
+//   comb    -> 'gasolina' | 'diesel' | null
+//   mlKm    -> consumo em ml por km rodado
+//   durMax  -> durabilidade máxima (em km equivalentes)
 //
 // Desmontar um veículo quebrado:
-//   0. Drenar o tanque, se tiver combustível           -> tanque: { item, min, max }
+//   0. Drenar o tanque, se tiver combustível           -> tanque: { item, min, max, chance }
 //   1. Desmontar (tira as peças, sobra a carcaça)      -> desmontar: { ferramentas, resto, sai }
 //   2. Serrar a carcaça (vira sucata)                  -> CARCACAS[resto].cortar: { ferramentas, sai }
-//   sai = [{ item, min, max, chance }]  min/max = quantidade (ml para líquidos)
-//         sem chance = sai sempre | chance = 0..1 | null = a definir
-//
-// Fonte: lista "Desmontar veículos quebrados" do projeto.
 (function () {
   'use strict';
 
   const KIT = 'Kit de Ferramentas', PE = 'Pé de Cabra', SERRA = 'Serra de Metal';
   const CORTAR = [SERRA, PE, KIT];
   const S = (item, min, max, chance) => (chance === undefined ? { item, min, max } : { item, min, max, chance });
-  const ND = null; // a definir
 
   // ---------------------------------------------------------------- veículos montados (receitas da Bancada)
   const VEICULOS = {
-    bicicleta: { nome: 'Bicicleta' },
-    bicicleta_carrinho: { nome: 'Bicicleta com Carrinho' },
-    jangada: { nome: 'Jangada' },
-    carrinho_motorizado: { nome: 'Carrinho Motorizado' },
-    barco_motor: { nome: 'Barco a Motor' },
-    motocicleta: { nome: 'Motocicleta' },
-    zaz968: { nome: 'Carro ZAZ-968' },
-    vaz2101: { nome: 'Carro VAZ-2101' },
-    gaz24: { nome: 'Carro GAZ-24 (Volga)' },
-    uaz469: { nome: 'Jipe UAZ-469' },
-    volga_preto: { nome: 'Volga Preto' },
-    uaz452: { nome: 'Van UAZ-452' },
-    gaz66: { nome: 'Caminhão GAZ-66' },
-    zil130: { nome: 'Caminhão ZIL-130' },
-    bav485: { nome: 'Caminhão Anfíbio BAV-485' },
-    kamaz: { nome: 'Caminhão KamAZ' },
-    kraz255: { nome: 'Caminhão KrAZ-255' },
-    carro_eletrico: { nome: 'Carro Elétrico' },
-    mi8: { nome: 'Helicóptero Mi-8' }
+    bicicleta: {
+      nome: 'Bicicleta', carga: 40, comb: null, mlKm: 0, durMax: 450,
+      vel: { agua: 0, estrada: 14, campo: 9, floresta: 5, pantano: 2 }
+    },
+    bicicleta_carrinho: {
+      nome: 'Bicicleta com Carrinho', carga: 85, comb: null, mlKm: 0, durMax: 500,
+      vel: { agua: 0, estrada: 12, campo: 8, floresta: 4.5, pantano: 1.8 }
+    },
+    jangada: {
+      nome: 'Jangada', carga: 300, comb: null, mlKm: 0, durMax: 600,
+      vel: { agua: 9, estrada: 4.5, campo: 3.5, floresta: 2.5, pantano: 2.5 }
+    },
+    carrinho_motorizado: {
+      nome: 'Carrinho Motorizado', carga: 140, comb: 'gasolina', mlKm: 35, durMax: 600,
+      vel: { agua: 0, estrada: 26, campo: 16, floresta: 9, pantano: 3 }
+    },
+    barco_motor: {
+      nome: 'Barco a Motor', carga: 550, comb: 'gasolina', mlKm: 75, durMax: 800,
+      vel: { agua: 28, estrada: 4.5, campo: 3.5, floresta: 2.5, pantano: 4 }
+    },
+    motocicleta: {
+      nome: 'Motocicleta', carga: 250, comb: 'gasolina', mlKm: 60, durMax: 850,
+      vel: { agua: 0, estrada: 48, campo: 28, floresta: 14, pantano: 4 }
+    },
+    zaz968: {
+      nome: 'Carro ZAZ-968', carga: 500, comb: 'gasolina', mlKm: 90, durMax: 1000,
+      vel: { agua: 0, estrada: 55, campo: 26, floresta: 10, pantano: 3 }
+    },
+    vaz2101: {
+      nome: 'Carro VAZ-2101', carga: 800, comb: 'gasolina', mlKm: 100, durMax: 1200,
+      vel: { agua: 0, estrada: 65, campo: 30, floresta: 11, pantano: 3.5 }
+    },
+    gaz24: {
+      nome: 'Carro GAZ-24 (Volga)', carga: 1300, comb: 'gasolina', mlKm: 130, durMax: 1400,
+      vel: { agua: 0, estrada: 72, campo: 32, floresta: 12, pantano: 4 }
+    },
+    uaz469: {
+      nome: 'Jipe UAZ-469', carga: 1100, comb: 'gasolina', mlKm: 140, durMax: 1500,
+      vel: { agua: 0, estrada: 62, campo: 45, floresta: 24, pantano: 10 }
+    },
+    volga_preto: {
+      nome: 'Volga Preto', carga: 1650, comb: 'gasolina', mlKm: 125, durMax: 1750,
+      vel: { agua: 0, estrada: 82, campo: 38, floresta: 15, pantano: 5 }
+    },
+    uaz452: {
+      nome: 'Van UAZ-452', carga: 2100, comb: 'gasolina', mlKm: 160, durMax: 1600,
+      vel: { agua: 0, estrada: 58, campo: 42, floresta: 22, pantano: 9 }
+    },
+    gaz66: {
+      nome: 'Caminhão GAZ-66', carga: 4000, comb: 'diesel', mlKm: 240, durMax: 1900,
+      vel: { agua: 0, estrada: 56, campo: 42, floresta: 24, pantano: 12 }
+    },
+    zil130: {
+      nome: 'Caminhão ZIL-130', carga: 6500, comb: 'diesel', mlKm: 290, durMax: 2000,
+      vel: { agua: 0, estrada: 60, campo: 34, floresta: 16, pantano: 7 }
+    },
+    bav485: {
+      nome: 'Caminhão Anfíbio BAV-485', carga: 5500, comb: 'diesel', mlKm: 320, durMax: 2100,
+      vel: { agua: 16, estrada: 52, campo: 38, floresta: 20, pantano: 15 }
+    },
+    kamaz: {
+      nome: 'Caminhão KamAZ', carga: 11000, comb: 'diesel', mlKm: 350, durMax: 2400,
+      vel: { agua: 0, estrada: 66, campo: 38, floresta: 18, pantano: 8 }
+    },
+    kraz255: {
+      nome: 'Caminhão KrAZ-255', carga: 15000, comb: 'diesel', mlKm: 420, durMax: 2600,
+      vel: { agua: 0, estrada: 58, campo: 44, floresta: 26, pantano: 14 }
+    },
+    carro_eletrico: {
+      nome: 'Carro Elétrico', carga: 950, comb: null, mlKm: 0, durMax: 2200,
+      vel: { agua: 0, estrada: 75, campo: 36, floresta: 14, pantano: 5 }
+    },
+    mi8: {
+      nome: 'Helicóptero Mi-8', carga: 9000, comb: 'diesel', mlKm: 650, durMax: 3000,
+      vel: { agua: 140, estrada: 140, campo: 140, floresta: 140, pantano: 140 }
+    }
   };
 
   // ---------------------------------------------------------------- veículos quebrados (mapa)
-  const carro = (resto, pecas, oleo, pneus, extra) => ({
-    tanque: { item: 'gasolina', min: ND, max: ND },             // gasolina residual
+  const carro = (resto, gas, pecas, oleo, pneus, extra) => ({
+    tanque: { item: 'gasolina', min: gas[0], max: gas[1], chance: 0.45 },
     desmontar: {
       ferramentas: [KIT, PE], resto,
       sai: [
@@ -57,22 +115,21 @@
     }
   });
 
-  const caminhao = (pneus) => ({
-    tanque: { item: 'diesel', min: ND, max: ND },               // diesel residual
+  const caminhao = (resto, diesel, pecas, oleo, pneus, parafusos) => ({
+    tanque: { item: 'diesel', min: diesel[0], max: diesel[1], chance: 0.5 },
     desmontar: {
-      ferramentas: [KIT, PE], resto: 'carcaca_caminhao',
+      ferramentas: [KIT, PE], resto,
       sai: [
         S('motor_diesel_quebrado', 1, 1, 0.25),
-        S('pecas_automotivas', 4, 12),                           // "4 a 12+, aumenta com o tamanho do caminhão"
+        S('pecas_automotivas', pecas[0], pecas[1]),
         S('bateria_carro_quebrada', 0, 2),
-        S('oleo_maquina', 50, 300),                              // "50 a 300+"
+        S('oleo_maquina', oleo[0], oleo[1]),
         S('pneu', 0, pneus),
-        S('parafuso', ND, ND, 0.5),
-        S('cabos_eletricos', ND, ND, ND),
-        S('pecas_borracha', ND, ND, ND)
+        S('parafuso', parafusos[0], parafusos[1], 0.5),
+        S('cabos_eletricos', 2, 6, 0.65),
+        S('pecas_borracha', 2, 5, 0.6)
       ]
-    },
-    obs: 'Peças Automotivas, Óleo e Sucata aumentam conforme o tamanho do caminhão (valor por caminhão a definir).'
+    }
   });
 
   const VEICULOS_QUEBRADOS = {
@@ -80,12 +137,12 @@
       nome: 'Bicicleta Quebrada',
       desmontar: {
         ferramentas: [KIT], resto: 'bicicleta_desmontada',
-        sai: [S('pecas_bicicleta', 1, 5), S('parafuso', ND, ND, ND)]
+        sai: [S('pecas_bicicleta', 1, 5), S('parafuso', 1, 3, 0.45)]
       }
     },
     motocicleta_quebrada: {
       nome: 'Motocicleta Quebrada',
-      tanque: { item: 'gasolina', min: 500, max: 1000 },
+      tanque: { item: 'gasolina', min: 500, max: 1000, chance: 0.5 },
       desmontar: {
         ferramentas: [KIT], resto: 'motocicleta_desmontada',
         sai: [S('pecas_moto', 1, 3), S('vela_ignicao', 0, 1), S('oleo_maquina', 10, 20), S('pneu', 0, 1)]
@@ -93,39 +150,41 @@
     },
     zaz968_quebrado: {
       nome: 'ZAZ-968 Quebrado',
-      ...carro('zaz968_desmontado', [2, 5], [10, 100], [0, 2], [S('parafuso', ND, ND, ND), S('pecas_borracha', ND, ND, ND)])
+      ...carro('zaz968_desmontado', [600, 1800], [2, 5], [10, 100], [0, 2], [S('parafuso', 2, 5, 0.5), S('pecas_borracha', 1, 3, 0.45)])
     },
     vaz2101_quebrado: {
       nome: 'VAZ-2101 Quebrado',
-      ...carro('vaz2101_desmontado', [1, 4], [20, 120], [0, 2], [S('parafuso', ND, ND, 0.5)])
+      ...carro('vaz2101_desmontado', [800, 2400], [1, 4], [20, 120], [0, 2], [S('parafuso', 2, 6, 0.5)])
     },
     gaz24_quebrado: {
       nome: 'GAZ-24 "Volga" Quebrado',
-      ...carro('gaz24_desmontado', [3, 7], [0, 200], [0, 3])
+      ...carro('gaz24_desmontado', [1000, 3200], [3, 7], [0, 200], [0, 3], [S('parafuso', 3, 7, 0.5), S('cabos_eletricos', 1, 3, 0.5)])
     },
     uaz469_quebrado: {
       nome: 'Jipe UAZ-469 Quebrado',
-      ...carro('carcaca_uaz', [1, 2], [0, 80], [0, 1])
+      ...carro('carcaca_uaz', [900, 2800], [1, 3], [0, 80], [0, 2], [S('parafuso', 2, 6, 0.5)])
     },
     uaz452_quebrada: {
       nome: 'Van UAZ-452 Quebrada',
-      ...carro('carcaca_uaz', [2, 6], [0, 150], [0, 3])
+      ...carro('carcaca_uaz', [1000, 3500], [2, 6], [0, 150], [0, 3], [S('parafuso', 3, 7, 0.5), S('pecas_borracha', 1, 4, 0.5)])
     },
-    gaz66_quebrado: { nome: 'Caminhão GAZ-66 Quebrado', ...caminhao(4) },
-    zil130_quebrado: { nome: 'Caminhão ZIL-130 Quebrado', ...caminhao(6) },
-    kamaz_quebrado: { nome: 'Caminhão KamAZ Quebrado', ...caminhao(6) },
-    kraz255_quebrado: { nome: 'Caminhão KrAZ-255 Quebrado', ...caminhao(6) }
+    gaz66_quebrado: { nome: 'Caminhão GAZ-66 Quebrado', ...caminhao('carcaca_caminhao_leve', [1500, 4500], [4, 7], [50, 150], 4, [4, 8]) },
+    zil130_quebrado: { nome: 'Caminhão ZIL-130 Quebrado', ...caminhao('carcaca_caminhao', [2000, 5500], [6, 9], [80, 200], 6, [5, 10]) },
+    kamaz_quebrado: { nome: 'Caminhão KamAZ Quebrado', ...caminhao('carcaca_caminhao', [2500, 7000], [8, 11], [120, 260], 6, [6, 12]) },
+    kraz255_quebrado: { nome: 'Caminhão KrAZ-255 Quebrado', ...caminhao('carcaca_caminhao_pesado', [3000, 8500], [9, 14], [150, 320], 6, [8, 14]) }
   };
 
   // ---------------------------------------------------------------- carcaças (sobra da desmontagem)
   const CARCACAS = {
     bicicleta_desmontada: { nome: 'Bicicleta Desmontada', cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 50, 100)] } },
-    motocicleta_desmontada: { nome: 'Motocicleta Desmontada', cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 400, 600)] } },
-    zaz968_desmontado: { nome: 'ZAZ-968 Desmontado', carro: true, cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 800, 1200), S('sucata_aluminio', ND, ND)] } },
-    vaz2101_desmontado: { nome: 'VAZ-2101 Desmontado', carro: true, cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 1000, 1500), S('sucata_aluminio', ND, ND)] } },
-    gaz24_desmontado: { nome: 'GAZ-24 Desmontado', carro: true, cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 1200, 1800), S('sucata_aluminio', ND, ND)] } },
-    carcaca_uaz: { nome: 'Carcaça UAZ Desmontada', cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 1200, 2000), S('sucata_aluminio', ND, ND)] } },
-    carcaca_caminhao: { nome: 'Carcaça do Caminhão Desmontada', cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 2000, 5000), S('sucata_aluminio', ND, ND)] } }
+    motocicleta_desmontada: { nome: 'Motocicleta Desmontada', cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 400, 600), S('sucata_aluminio', 2, 5)] } },
+    zaz968_desmontado: { nome: 'ZAZ-968 Desmontado', carro: true, cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 800, 1200), S('sucata_aluminio', 4, 9)] } },
+    vaz2101_desmontado: { nome: 'VAZ-2101 Desmontado', carro: true, cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 1000, 1500), S('sucata_aluminio', 5, 11)] } },
+    gaz24_desmontado: { nome: 'GAZ-24 Desmontado', carro: true, cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 1200, 1800), S('sucata_aluminio', 6, 14)] } },
+    carcaca_uaz: { nome: 'Carcaça UAZ Desmontada', cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 1200, 2000), S('sucata_aluminio', 6, 15)] } },
+    carcaca_caminhao_leve: { nome: 'Carcaça de Caminhão Leve', cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 2000, 3000), S('sucata_aluminio', 10, 20)] } },
+    carcaca_caminhao: { nome: 'Carcaça do Caminhão Desmontada', cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 3000, 4200), S('sucata_aluminio', 14, 26)] } },
+    carcaca_caminhao_pesado: { nome: 'Carcaça de Caminhão Pesado', cortar: { ferramentas: CORTAR, sai: [S('sucata_metal', 4000, 5200), S('sucata_aluminio', 18, 32)] } }
   };
 
   // ---------------------------------------------------------------- destroços pesados (não desmontam em sucata)
@@ -133,17 +192,25 @@
     bav485_destroco: { nome: 'Caminhão Anfíbio BAV-485 (destroço)' },
     brdm2_destroco: { nome: 'BRDM-2 (destroço)' },
     t72_destroco: { nome: 'Tanque T-72 (destroço)' },
-    mi8_quebrado: { nome: 'Mi-8 Quebrado' }                     // base da receita Helicóptero Mi-8
+    mi8_quebrado: { nome: 'Mi-8 Quebrado' }
   };
   for (const id in DESTROCOS) DESTROCOS[id].obs = 'Destroço fixo: não desmonta em sucata; serve de base de restauração.';
 
   // ---------------------------------------------------------------- desmontar as próprias peças
-  // A Bateria de Carro Quebrada vira Chumbo na receita "Chumbo" da Fundição (dados/bancadas.js).
-  const pecaSerrada = () => ({
-    ferramentas: [SERRA],
-    sai: [S('aluminio', ND, ND), S('sucata_metal', ND, ND), S('arame', ND, ND), S('parafuso', ND, ND), S('pecas_borracha', ND, ND)]
-  });
-  const DESMONTAR_PECAS = { pecas_moto: pecaSerrada(), pecas_automotivas: pecaSerrada() };
+  const DESMONTAR_PECAS = {
+    pecas_bicicleta: {
+      ferramentas: [SERRA],
+      sai: [S('sucata_metal', 3, 6), S('parafuso', 1, 2, 0.6)]
+    },
+    pecas_moto: {
+      ferramentas: [SERRA],
+      sai: [S('aluminio', 1, 2), S('sucata_metal', 6, 12), S('arame', 1, 2, 0.65), S('parafuso', 1, 3, 0.6), S('pecas_borracha', 1, 1, 0.45)]
+    },
+    pecas_automotivas: {
+      ferramentas: [SERRA],
+      sai: [S('aluminio', 1, 3), S('sucata_metal', 10, 18), S('arame', 1, 3, 0.7), S('parafuso', 1, 4, 0.65), S('pecas_borracha', 1, 2, 0.5)]
+    }
+  };
 
   // ---------------------------------------------------------------- nomes usados nas receitas
   const VEICULOS_APELIDOS = {
@@ -153,7 +220,7 @@
     'Volga': 'gaz24'
   };
   const VEICULOS_GRUPOS = {
-    'Carcaça de Carro': Object.keys(CARCACAS).filter(id => CARCACAS[id].carro)
+    'Carcaça de Carro': Object.keys(CARCACAS).filter((id) => CARCACAS[id].carro)
   };
 
   Object.assign(globalThis, { VEICULOS, VEICULOS_QUEBRADOS, CARCACAS, DESTROCOS, DESMONTAR_PECAS, VEICULOS_APELIDOS, VEICULOS_GRUPOS });
