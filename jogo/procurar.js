@@ -307,6 +307,25 @@
     if (ctx && ctx.est) adicionarAoChao(ctx.est, idItem, qtd);
   }
 
+  // Chão do lugar onde o personagem está: o acampamento usa estes itens para fabricar no local.
+  function chaoAqui() {
+    if (!globalThis.Viagem || !Viagem.posicao) return {};
+    const ctx = contextoAtual();
+    return (ctx && ctx.est && ctx.est.chao) || {};
+  }
+  function qtdNoChao(idItem) {
+    const r = chaoAqui()[idItem];
+    return r ? r.qtd : 0;
+  }
+  function tirarDoChao(idItem, n) {
+    const chao = chaoAqui(), r = chao[idItem];
+    if (!r || !(n > 0)) return 0;
+    const t = Math.min(n, r.qtd);
+    r.qtd -= t;
+    if (r.qtd <= 0) delete chao[idItem];
+    return t;
+  }
+
   // Prédios de uma cidade para desenhar no mapa (sem criar o estado do local se ainda não foi visitado).
   function planta(local) {
     const est = (estadosLocais['loc:' + local.id]) || construirEstadoLocal(local, null, true).est;
@@ -577,20 +596,15 @@
     const bonusPct = Math.round(Personagem.bonusBusca(dentro) * 100);
     const esgotado = !area.infinito && area.buscasFeitas >= area.buscasMax;
 
-    // Lista esquerda: prédios clicáveis da cidade (ou estrutura atual)
+    // Escolha de prédio só quando há mais de um e a cidade não tem planta (na planta, anda-se até o prédio)
     let listaAreas = '';
-    for (let i = 0; i < est.areas.length; i++) {
-      const a = est.areas[i];
-      const fim = !a.infinito && a.buscasFeitas >= a.buscasMax;
-      const temVeic = a.veiculos && a.veiculos.length > 0;
-      const temBloq = a.bloqueio && !a.bloqueio.aberto;
-      listaAreas += `<button class="proc-predio${i === idxArea ? ' sel' : ''}${fim ? ' vazio' : ''}" data-area="${i}">` +
-        `<span class="proc-ico">${a.icone}</span>` +
-        `<span class="proc-pnome">${esc(a.nome)}` +
-          `<small>${fim ? 'Esgotado' : a.infinito ? 'Fonte contínua' : `Buscas: ${a.buscasMax - a.buscasFeitas} restante(s)`}` +
-          `${temBloq ? ' · 🔒' : ''}${temVeic ? ` · 🚗${a.veiculos.length}` : ''}</small>` +
-        `</span>` +
-      `</button>`;
+    if (!porPosicao && est.areas.length > 1) {
+      for (let i = 0; i < est.areas.length; i++) {
+        const a = est.areas[i];
+        const fim = !a.infinito && a.buscasFeitas >= a.buscasMax;
+        listaAreas += `<button class="inv-aba${i === idxArea ? ' sel' : ''}${fim ? ' vazia' : ''}" data-area="${i}">${a.icone} ${esc(a.nome)}</button>`;
+      }
+      listaAreas = `<div class="proc-areas">${listaAreas}</div>`;
     }
 
     // Dentro de construção sem luz equipada: atalho para equipar uma luz da mochila (aumenta a chance)
@@ -620,14 +634,14 @@
 
     // Itens no chão (encontrados ou largados no local)
     const idsChao = Object.keys(est.chao);
-    let chaoHtml = '';
-    if (idsChao.length) {
-      chaoHtml += `<div class="proc-secao-top"><h4>Itens no Local (${idsChao.length})</h4>` +
-        `<button class="inv-aba sel" data-pegartudo="1">Pegar Tudo que Couber</button></div>` +
-        `<div class="proc-chao-lista">`;
+    let chaoHtml = `<div class="proc-secao-top"><h4>Itens no Local (${idsChao.length})</h4>` +
+      (idsChao.length ? `<button class="inv-aba sel" data-pegartudo="1">Pegar Tudo que Couber</button>` : '') + `</div>`;
+    if (!idsChao.length) chaoHtml += `<div class="inv-vazio">Nenhum item no local.</div>`;
+    else {
+      let itensChao = '';
       for (const id of idsChao) {
         const it = ITENS[id], q = est.chao[id].qtd;
-        chaoHtml += `<div class="proc-chao-item">` +
+        itensChao += `<div class="proc-chao-item">` +
           `<div><b>${esc(it.nome)}</b> <span class="inv-iqtd">${qtdTxt(id, q)}</span> <span class="bp-sub">(${(it.peso * q).toFixed(2)} kg)</span></div>` +
           `<div class="proc-chao-btns">` +
             `<button class="inv-aba" data-pegar1="${id}">Pegar</button>` +
@@ -635,13 +649,13 @@
           `</div>` +
         `</div>`;
       }
-      chaoHtml += `</div>`;
+      chaoHtml += Paginas.lista(`chao:${chave}`, 'proc-chao-lista', itensChao);
     }
 
     // Veículos quebrados / carcaças / destroços presentes nesta área
     let veicHtml = '';
     if (area.veiculos && area.veiculos.length) {
-      veicHtml += `<h4>Veículos Abandonados (${area.veiculos.length})</h4><div class="proc-veic-lista">`;
+      veicHtml += `<h4>Veículos Abandonados (${area.veiculos.length})</h4>`;
       for (const v of area.veiculos) {
         const info = Inventario.infoVeiculo(v.id);
         let acoesV = '';
@@ -661,11 +675,10 @@
           `<div class="proc-veic-btns">${acoesV}</div>` +
         `</div>`;
       }
-      veicHtml += `</div>`;
     }
 
     // Prévia do que pode sair neste prédio/local (Seção 8: o prédio mostra o que pode sair)
-    let previaHtml = '<h4>O que pode haver aqui</h4><div class="proc-previa">';
+    let previaHtml = '<h4>O que pode haver aqui</h4>';
     const ordenado = area.loot.slice().sort((a, b) => b.chance - a.chance);
     for (const l of ordenado) {
       const it = ITENS[l.item];
@@ -674,7 +687,6 @@
       const cor = chEf >= 55 ? 'alta' : chEf >= 25 ? 'media' : 'rara';
       previaHtml += `<span class="proc-chip ${cor}" title="Chance estimada: ${chEf}%">${esc(it.nome)} <em>${chEf}%</em></span>`;
     }
-    previaHtml += '</div>';
 
     const podeVasculhar = !esgotado && Status.podeAgir();
     const luzTxt = !dentro ? 'Ao ar livre: a luz não muda a chance'
@@ -682,6 +694,7 @@
       : 'Sem luz equipada (0%)';
 
     const detHtml =
+      listaAreas +
       `<h3>${area.icone} ${esc(area.nome)}</h3>` +
       `<div class="bp-sub">${area.aberto ? (ehNoite() ? 'Céu aberto · Noite' : 'Céu aberto · Dia') : 'Ambiente interno fechado'} · Tempo por busca: ${area.tempoMin} min</div>` +
       `<div class="bp-linhas">` +
@@ -695,9 +708,7 @@
       `</button>` +
       (msg ? `<div class="${msgErro ? 'bp-falta' : 'bp-ok'}">${esc(msg)}</div>` : '') +
       bloqHtml +
-      chaoHtml +
-      veicHtml +
-      previaHtml;
+      (porPosicao ? `<div class="proc-dica">Para procurar em outro prédio, ande até ele no mapa (dê zoom na cidade para ver as ruas e os prédios).</div>` : '');
 
     const pAt = Inventario.pesoAtual.toFixed(1), pMx = Inventario.pesoMaximo.toFixed(1);
     const pctPeso = Math.min(100, Math.round((Inventario.pesoAtual / Inventario.pesoMaximo) * 100));
@@ -711,13 +722,12 @@
         `</div>` +
         `<button class="bp-fechar" data-fechar="1" title="Fechar">✕</button>` +
       `</div>` +
-      (porPosicao
-        ? `<div class="bp-corpo proc-unica"><div class="bp-det">${detHtml}` +
-          `<div class="proc-dica">Para procurar em outro prédio, ande até ele no mapa (dê zoom na cidade para ver as ruas e os prédios).</div></div></div>`
-        : `<div class="bp-corpo">` +
-          `<div class="bp-lista">${listaAreas}</div>` +
-          `<div class="bp-det">${detHtml}</div>` +
-        `</div>`);
+      `<div class="proc-3col">` +
+        `<div class="proc-col bp-det">${detHtml}</div>` +
+        `<div class="proc-col proc-col-chao">${chaoHtml}</div>` +
+        `<div class="proc-col proc-col-prev">${Paginas.lista(`prev:${chave}:${idxArea}`, 'proc-previa', veicHtml + previaHtml)}</div>` +
+      `</div>`;
+    Paginas.aplicar(caixa);
   }
 
   function abrir() {
@@ -775,6 +785,7 @@
 
   globalThis.Procurar = {
     iniciar, abrir, fechar, alternar, depositarNoLocalAtual, localMaisProximo, planta, rotuloAqui,
+    chaoAqui, qtdNoChao, tirarDoChao,
     get aberto() { return aberto; },
     exportar() { return { estadosLocais: { ...estadosLocais } }; },
     importar(d) {

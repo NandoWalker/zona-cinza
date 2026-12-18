@@ -2,6 +2,8 @@
 // Cena 2D fixa com as estações (BANCADAS) desenhadas conforme o nível (ArteAcampamento).
 // Ligado ao Inventario (inventario.js), Tempo (tempo.js) e Status (status.js):
 //   - Criar receitas (consome materiais/Fogo/Eletricidade, exige ferramentas sem gastá-las)
+//   - Fabricar no local: as receitas usam a mochila + os itens no chão do lugar onde o personagem está
+//     (gasta primeiro o que está no chão). Se o item criado não couber na mochila, fica no chão do local.
 //   - Construir e Melhorar estações (consome materiais, checa pré-requisitos e avança o Tempo)
 //   - Queimar combustível na Fogueira (gera Fogo), Gerador (gera Eletricidade) e Dormir no Descanso
 //
@@ -93,6 +95,35 @@
     msgErro = !!erro;
   }
 
+  // Itens no chão do lugar onde o personagem está (Procurar): também valem para fabricar
+  function qtdLocal(nome) {
+    if (!globalThis.Procurar || !Procurar.qtdNoChao) return 0;
+    if (ITENS_GRUPOS[nome]) return ITENS_GRUPOS[nome].reduce((s, id) => s + Procurar.qtdNoChao(id), 0);
+    const id = Inventario.resolverId(nome);
+    return id ? Procurar.qtdNoChao(id) : 0;
+  }
+
+  function tirarLocal(nome, n) {
+    if (!(n > 0) || !globalThis.Procurar || !Procurar.tirarDoChao) return 0;
+    if (ITENS_GRUPOS[nome]) {
+      let falta = n;
+      for (const id of ITENS_GRUPOS[nome]) {
+        if (falta <= 0) break;
+        falta -= Procurar.tirarDoChao(id, falta);
+      }
+      return n - falta;
+    }
+    const id = Inventario.resolverId(nome);
+    return id ? Procurar.tirarDoChao(id, n) : 0;
+  }
+
+  // Mochila + chão do local (gasta primeiro o que está no chão)
+  const qtdItem = (nome) => Inventario.qtd(nome) + qtdLocal(nome);
+  function gastarItem(nome, n) {
+    const doLocal = tirarLocal(nome, n);
+    return doLocal + (n - doLocal > 0 ? Inventario.remover(nome, n - doLocal) : 0);
+  }
+
   // Quantidade disponível de uma opção unitária (item, grupo, veículo, recurso ou estação)
   function qtdOpcao(nome) {
     if (nome === 'Fogo') return recursos.fogo;
@@ -101,8 +132,8 @@
     if (nome === 'Estufa') return niveis.estufa > 0 ? 1 : 0;
     if (!globalThis.Inventario) return 0;
     // Cola de Osso pode substituir Cola nas receitas da Bancada
-    if (nome === 'Cola') return Inventario.qtd('cola') + Inventario.qtd('cola_osso');
-    return Inventario.qtd(nome);
+    if (nome === 'Cola') return qtdItem('cola') + qtdItem('cola_osso');
+    return qtdItem(nome);
   }
 
   // Consome n unidades de uma opção unitária
@@ -119,11 +150,11 @@
       return u;
     }
     if (nome === 'Cola') {
-      const deCola = Inventario.remover('cola', n);
+      const deCola = gastarItem('cola', n);
       const resto = n - deCola;
-      return deCola + (resto > 0 ? Inventario.remover('cola_osso', resto) : 0);
+      return deCola + (resto > 0 ? gastarItem('cola_osso', resto) : 0);
     }
-    return Inventario.remover(nome, n);
+    return gastarItem(nome, n);
   }
 
   function ehFerramentaOpcao(op) {
@@ -143,18 +174,19 @@
         const rotulo = m[1].trim(), qtd = +m[2];
         const opcoes = rotulo.split('/').map((s) => s.trim());
         // evita contar duas vezes se Cola e Cola de Osso estiverem juntas
-        let tem = 0;
+        let tem = 0, local = 0;
         const vistos = new Set();
         for (const op of opcoes) {
           if (op === 'Cola') {
-            if (!vistos.has('cola')) { tem += Inventario.qtd('cola'); vistos.add('cola'); }
-            if (!vistos.has('cola_osso')) { tem += Inventario.qtd('cola_osso'); vistos.add('cola_osso'); }
+            for (const c of ['cola', 'cola_osso']) {
+              if (!vistos.has(c)) { tem += qtdItem(c); local += qtdLocal(c); vistos.add(c); }
+            }
           } else {
             const id = (globalThis.Inventario && Inventario.resolverId(op)) || op;
-            if (!vistos.has(id)) { tem += qtdOpcao(op); vistos.add(id); }
+            if (!vistos.has(id)) { tem += qtdOpcao(op); local += qtdLocal(op); vistos.add(id); }
           }
         }
-        return { rotulo, opcoes, qtd, tem, ok: tem >= qtd };
+        return { rotulo, opcoes, qtd, tem, local, ok: tem >= qtd };
       }
 
       // Sem "xN": pode ser ferramenta, estação ('Gerador'), recurso ('Fogo', 'Fogo/Bigorna') ou quantidade a definir
@@ -244,10 +276,12 @@
     }
     const pAt = globalThis.Inventario ? Inventario.pesoAtual.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '0';
     const pMx = globalThis.Inventario ? Inventario.pesoMaximo.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : '25';
+    const nLocal = globalThis.Procurar && Procurar.chaoAqui ? Object.keys(Procurar.chaoAqui()).length : 0;
     hudRec.innerHTML =
       `<span>🔥 Fogo: <b>${recursos.fogo}</b></span>` +
       `<span>⚡ Eletricidade: <b>${recursos.eletricidade}</b></span>` +
       `<span>🎒 Mochila: <b>${pAt}/${pMx} kg</b></span>` +
+      (nLocal ? `<span>📍 No local: <b>${nLocal}</b> tipo(s) de item</span>` : '') +
       extra;
   }
 
@@ -291,9 +325,10 @@
       const p = primeiraReceita(id);
       detalhe = p ? { tipo: 'receita', nivel: p[0], i: p[1] } : null;
     }
-    desenhaPainel();
     painel.hidden = false;
     fundo.hidden = false;
+    desenhaPainel();
+    Paginas.irPara('est:' + id, painel, '.bp-item.sel');
   }
 
   function nTemReceitaPronta(id) {
@@ -344,15 +379,14 @@
       });
     });
 
-    html += `<div class="bp-corpo"><div class="bp-lista">${lista}</div><div class="bp-det">${desenhaDetalhe()}</div></div>`;
+    html += `<div class="bp-corpo"><div class="bp-lista">${Paginas.lista('est:' + sel, '', lista)}</div><div class="bp-det">${desenhaDetalhe()}</div></div>`;
     painel.innerHTML = html;
-    const sl = painel.querySelector('.bp-item.sel');
-    if (sl) sl.scrollIntoView({ block: 'nearest' });
+    Paginas.aplicar(painel);
   }
 
   function listaItensHtml(arr) {
     if (!arr.length) return '';
-    return '<ul class="bp-mat">' + arr.map((it) => {
+    return `<ul class="bp-mat${arr.length > 6 ? ' duas' : ''}">` + arr.map((it) => {
       if (it.ferramenta) {
         return `<li><span>${esc(it.rotulo)} <em>(ferramenta)</em></span><span class="q${it.ok ? '' : ' falta'}">${it.ok ? 'ok' : 'falta'}</span></li>`;
       }
@@ -366,7 +400,7 @@
       if (it.indefinido) {
         return `<li><span>${esc(it.rotulo)}</span><span class="q falta">qtd. a definir</span></li>`;
       }
-      return `<li><span>${esc(it.rotulo)}</span><span class="q${it.ok ? '' : ' falta'}">${it.tem}/${it.qtd}</span></li>`;
+      return `<li><span>${esc(it.rotulo)}${it.local > 0 ? ` <em>(${it.local} no local)</em>` : ''}</span><span class="q${it.ok ? '' : ' falta'}">${it.tem}/${it.qtd}</span></li>`;
     }).join('') + '</ul>';
   }
 
@@ -416,7 +450,7 @@
 
     // Caso 1: Gerar Fogo na Fogueira
     if (sel === 'fogueira' && r.nome === 'Fogo') {
-      o += `<h4>Combustíveis na mochila (Fogo atual: ${recursos.fogo})</h4><div class="ac-opcoes">`;
+      o += `<h4>Combustíveis na mochila e no local (Fogo atual: ${recursos.fogo})</h4><div class="ac-opcoes">`;
       for (const cb of COMBUSTIVEIS_FOGO) {
         const q = qtdOpcao(cb.id);
         o += `<button class="bp-acao ac-btn-comb" data-queimar="${cb.id}"${desbloqueada && q > 0 ? '' : ' disabled'}>` +
@@ -445,7 +479,7 @@
     // Caso 2.5: Mesa de Leitura e Arrombamento (Ler Livros e Arrombar Cofres)
     if (sel === 'leitura' && r.nome === 'Ler Livros e Revistas') {
       const qRev = qtdOpcao('revista'), qLiv = qtdOpcao('livro');
-      o += `<h4>Material de leitura na mochila</h4><div class="ac-opcoes">` +
+      o += `<h4>Material de leitura na mochila e no local</h4><div class="ac-opcoes">` +
         `<button class="bp-acao" data-ler="revista"${qRev > 0 ? '' : ' disabled'}>Ler Revista (+140 XP · 45 min) · tem ${qRev}</button>` +
         `<button class="bp-acao" data-ler="livro"${qLiv > 0 ? '' : ' disabled'}>Ler Livro Técnico (+340 XP · 90 min) · tem ${qLiv}</button>` +
       `</div>` + msgHtml();
@@ -453,7 +487,7 @@
     }
 
     if (sel === 'leitura' && r.nome === 'Arrombar Cofre') {
-      o += `<h4>Cofres na mochila</h4><div class="ac-opcoes">`;
+      o += `<h4>Cofres na mochila e no local</h4><div class="ac-opcoes ac-cofres">`;
       for (const cf of COFRES_MESA) {
         const q = qtdOpcao(cf.id);
         const pode = q > 0 && podeAbrirCofre(cf.id);
@@ -488,9 +522,7 @@
     const baseQtd = RENDIMENTO_RECEITA[r.nome] || 1;
     const multEstufa = sel === 'estufa' && globalThis.Personagem ? (1 + Personagem.nivelPerk('fazendeiro') * 0.20) : 1;
     const qtdSaida = Math.max(1, Math.round(baseQtd * multEstufa));
-    const cabePeso = ehGeradorGas || ehGeradorDie || !idSaida || Inventario.podeAdicionar(idSaida, qtdSaida);
-
-    const podeCriar = desbloqueada && temIng && cabePeso && (ehGeradorGas || ehGeradorDie || !!idSaida);
+    const podeCriar = desbloqueada && temIng && (ehGeradorGas || ehGeradorDie || !!idSaida);
 
     const rotuloBotao = (ehGeradorGas || ehGeradorDie) ? 'Gerar Eletricidade'
                       : idSaida && qtdSaida > 1 ? `Criar (${qtdSaida}x)` : 'Criar';
@@ -500,7 +532,6 @@
     if (!desbloqueada) o += `<div class="bp-falta">Libera no nível ${detalhe.nivel}.</div>`;
     else if (!ing.length || ing.some((it) => it.indefinido)) o += `<div class="bp-falta">Receita ainda a definir.</div>`;
     else if (!temIng) o += `<div class="bp-falta">Faltam materiais ou ferramentas.</div>`;
-    else if (!cabePeso) o += `<div class="bp-falta">Sem capacidade de peso livre na mochila.</div>`;
 
     o += msgHtml();
     return o;
@@ -552,15 +583,15 @@
     const baseQtd = RENDIMENTO_RECEITA[r.nome] || 1;
     const multEstufa = sel === 'estufa' && globalThis.Personagem ? (1 + Personagem.nivelPerk('fazendeiro') * 0.20) : 1;
     const qtdSaida = Math.max(1, Math.round(baseQtd * multEstufa));
-    if (!Inventario.podeAdicionar(idSaida, qtdSaida)) {
-      feedback('Mochila cheia: libere peso antes de criar.', true);
-      return desenhaPainel();
-    }
     consumirLista(ing);
-    Inventario.adicionar(idSaida, qtdSaida);
+    const naMochila = Inventario.adicionar(idSaida, qtdSaida);
+    const noChao = qtdSaida - naMochila;
+    if (noChao > 0 && globalThis.Procurar) Procurar.depositarNoLocalAtual(idSaida, noChao);
     Tempo.avancar(15);
     if (globalThis.Personagem) Personagem.ganharXP(8 + detalhe.nivel * 4, 'criar');
-    feedback(`Criado: ${nomeProduto(idSaida)}${qtdSaida > 1 ? ' x' + qtdSaida : ''}`, false);
+    feedback(`Criado: ${nomeProduto(idSaida)}${qtdSaida > 1 ? ' x' + qtdSaida : ''}` +
+      (noChao > 0 ? ` · sem espaço na mochila: ${noChao === qtdSaida ? 'ficou' : noChao + ' ficaram'} no chão do local` : ''), false);
+    desenhaCena();
     desenhaPainel();
   }
 

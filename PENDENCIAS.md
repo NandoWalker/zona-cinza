@@ -21,7 +21,13 @@ Armas, munição, armaduras e perks continuam no jogo.
 Salvar/carregar automático (salvar.js, localStorage 'sinal_vostok_save'): salva a cada 3 s se algo mudou e ao fechar;
 ao abrir continua de onde parou (inclusive caminhada em andamento); botão "Novo jogo" no canto superior direito.
 BAÚ REMOVIDO (pedido do usuário). Save antigo: o que estava no baú vai para a mochila ao carregar.
-Acampamento usa só a mochila. Mochila cheia: não deixa criar.
+FABRICAR NO LOCAL: as receitas do acampamento (e fogueira, leitura, cofres, construir estações) usam a mochila +
+os itens no chão do lugar onde o personagem está (gasta primeiro o do chão). Ex.: motor no chão da oficina = dá para
+montar o carro ali. Se o item criado não couber na mochila, fica no chão do local. HUD do acampamento mostra "No local: N".
+MENUS SEM ROLAGEM (paginas.js): Procurar (3 colunas: prédio/vasculhar · itens no local · veículos e o que pode haver),
+Inventário, Estações do acampamento, Personagem e Diário. Listas longas viram páginas "◀ Página X/Y ▶"; depois de
+qualquer clique o menu fica na mesma página. Painéis ficam à direita da caixa de status. Testado em 1366x768 e 1920x1080.
+(O Caderno de Anotações do Diário é uma caixa de texto e continua rolando o próprio texto.)
 Estações SEM NÍVEL (já vêm prontas, todas as receitas liberadas; tem o item = pode criar): Bancada de Trabalho, Forno de Fundição,
 Curtume, Laboratório de Química, Alambique, Estufa, Cozinha. Aparência = a do último nível (usuário vai rever a aparência no final).
 Gerador, Fogueira, Local de Descanso e Mesa de Leitura continuam com nível.
@@ -42,7 +48,7 @@ clicar num prédio = andar até ele; Procurar abre o prédio onde o jogador est�
 Onde o dado real tem menos prédios que o necessário, casas são colocadas ao longo das ruas (ferramentas/mapa/gerar_cidades.py).
 
 Arquivos: jogo/index.html, status.js, terreno.js, viagem.js, inventario.js, loot.js,
-acampamento.js, personagem.js, diario.js, procurar.js, salvar.js, cidade.js,
+acampamento.js, personagem.js, diario.js, procurar.js, salvar.js, cidade.js, paginas.js,
 dados/tipos.js, unicos.js, itens.js, veiculos.js, bancadas.js, perks.js, cidades.js.
 Gerador das cidades: ferramentas/mapa/gerar_cidades.py (lê locais.js + parquet do Overture).
 
@@ -52,6 +58,7 @@ Gerador das cidades: ferramentas/mapa/gerar_cidades.py (lê locais.js + parquet 
 ## O USUÁRIO VAI DECIDIR DEPOIS
 - Combate (volta depois).
 - Aparência das estações (rever tudo no final).
+- Peso dos itens grandes (motor 90/250 kg etc.): usuário vai pensar (opções: fabricar no local [feito], arrastar com sobrecarga, baixar peso).
 
 ## TESTADO NO NAVEGADOR (18/12/2026)
 - Lote de 18/12 (sem combate, sem baú, estações sem nível, abas fixas, luz, capacidade, peso/loot, buscas por tamanho):

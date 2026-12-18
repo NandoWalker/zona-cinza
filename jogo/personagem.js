@@ -324,7 +324,7 @@
         slotsHtml += `<div class="pers-slot">` +
           `<div class="pers-slot-top"><span>${esc(titulo)}</span>${id ? `<button class="pers-rem" data-deseq="${slot}">Retirar</button>` : ''}</div>` +
           infoEq +
-          `<div class="pers-opcoes">${botoesTroca}</div>` +
+          (opcoes.length ? Paginas.lista('pers:' + slot, 'pers-opcoes', botoesTroca) : `<div class="pers-opcoes">${botoesTroca}</div>`) +
           `</div>`;
       }
 
@@ -335,7 +335,7 @@
 
       corpoHtml =
         `<div class="pers-grade">` +
-          `<div class="pers-col">${slotsHtml}</div>` +
+          `<div class="pers-slots">${slotsHtml}</div>` +
           `<div class="pers-col pers-resumo">` +
             `<h4>Condição na Zona</h4>` +
             `<div class="bp-linhas">` +
@@ -393,7 +393,7 @@
           `</div>`;
         }
       }
-      corpoHtml = `<div class="pers-perks-wrap">${escolhaHtml}<h4>Habilidades Ativas</h4>${listaPerks}${msg ? `<div class="inv-msg">${esc(msg)}</div>` : ''}</div>`;
+      corpoHtml = `<div class="pers-perks-wrap">${escolhaHtml}<h4>Habilidades Ativas</h4>${adquiridos.length ? Paginas.lista('perks', '', listaPerks) : listaPerks}${msg ? `<div class="inv-msg">${esc(msg)}</div>` : ''}</div>`;
     }
 
     caixa.innerHTML =
@@ -407,6 +407,7 @@
       `</div>` +
       `<div class="inv-abas">${abasHtml}</div>` +
       `<div class="pers-corpo">${corpoHtml}</div>`;
+    Paginas.aplicar(caixa);
   }
 
   function abrir() {

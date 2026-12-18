@@ -60,7 +60,7 @@
           `</div>`;
         }
       }
-      corpo = `<div class="diario-filtros">${filtros}</div><div class="diario-lista">${linhas}</div>`;
+      corpo = `<div class="diario-filtros">${filtros}</div><div class="diario-lista">${lista.length ? Paginas.lista('diario:' + filtro, '', linhas) : linhas}</div>`;
     } else {
       corpo = `<div class="diario-notas-wrap">` +
         `<p class="bp-sub">Anote coordenadas de veículos quebrados, estoques largados em cidades ou planos de rota:</p>` +
@@ -77,6 +77,7 @@
       `<div class="inv-abas">${abasHtml}</div>` +
       `<div class="diario-corpo">${corpo}</div>`;
 
+    Paginas.aplicar(caixa);
     const ta = caixa.querySelector('#diario-txt');
     if (ta) ta.addEventListener('input', () => salvarNotas(ta.value));
   }

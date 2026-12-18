@@ -411,7 +411,7 @@
   }
 
   // ---------------------------------------------------------------- Interface
-  let raiz, caixa, aberto = false, catAtiva = 'todas', sel = null, msg = '';
+  let raiz, caixa, aberto = false, catAtiva = 'todas', sel = null, msg = '', paginaTrocada = false;
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const kgTxt = (v) => v.toLocaleString('pt-BR', { minimumFractionDigits: v < 1 && v > 0 ? 2 : 1, maximumFractionDigits: 2 }) + ' kg';
   const qtdTxt = (it, n) => it.un === 'ml' ? `${n.toLocaleString('pt-BR')} ml`
@@ -460,7 +460,7 @@
     if (ehAbaVeic) {
       if (!sel || !garagem[sel]) sel = ids[0] || null;
     } else if (!sel || !bolsa[sel] || (catAtiva !== 'todas' && ITENS[sel].cat !== catAtiva)) {
-      sel = ids[0] || null;
+      sel = null; // escolhido depois de montar as páginas (primeiro item da página atual)
     }
 
     const eqPers = globalThis.Personagem ? Personagem.equipados : {};
@@ -583,7 +583,14 @@
         `<button class="bp-fechar" data-fechar="1" title="Fechar">✕</button>` +
       `</div>` +
       `<div class="inv-abas">${abas}</div>` +
-      `<div class="bp-corpo"><div class="bp-lista">${listaHtml}</div><div class="bp-det">${detHtml}</div></div>`;
+      `<div class="bp-corpo"><div class="bp-lista">${ids.length ? Paginas.lista('inv:' + catAtiva, '', listaHtml) : listaHtml}</div><div class="bp-det">${detHtml}</div></div>`;
+    Paginas.aplicar(caixa);
+    // O item escolhido sumiu da página (usou/largou tudo): escolhe o primeiro da página atual, sem trocar de página
+    const selBtn = caixa.querySelector('.inv-item.sel');
+    if (ids.length && (!selBtn || selBtn.style.display === 'none') && !paginaTrocada) {
+      const prim = [...caixa.querySelectorAll('.pg-itens > .inv-item')].find((x) => x.style.display !== 'none');
+      if (prim && prim.dataset.item !== sel) { sel = prim.dataset.item; paginaTrocada = true; desenhar(); paginaTrocada = false; }
+    }
   }
 
   function abrir() {
