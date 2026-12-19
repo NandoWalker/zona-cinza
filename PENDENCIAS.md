@@ -50,12 +50,14 @@ LOTE DE 18/12 (2ª parte, aprovado pelo usuário: "perfeito, pau"):
   Barco a Motor (Bancada nv3) exige veículo em uso que leve barco (Carrinho Motorizado, moto ou maior). Save antigo
   com jangada em uso: o veículo pequeno que estava em cima vira o veículo em uso.
 - FIGURAS (imagens do usuário, feitas no Flow): jogo/img/veiculos/*.webp (fundo magenta removido, todas viradas
-  para a direita), código em jogo/figuras.js. Mapa: o marcador do jogador é você a pé ou o veículo em uso, vira para o
-  lado da viagem e mexe enquanto anda (a pé passo, bicicleta pedal, motor vibra, Mi-8 voa; na água balança em cima do
-  barco); veículo a motor com barco puxa a carretinha com o barco; veículos estacionados aparecem com a figura deles.
-  Acampamento: o veículo em uso (ou você a pé) fica no fundo, entre a Bancada e o Local de Descanso; jangada nas costas
-  no chão ao lado; veículo levado pelo caminhão entre a Fogueira e a Cozinha; carretinha com o barco ali, ou entre a
-  Bancada e a Fogueira quando o lugar já tem veículo.
+  para a direita), código em jogo/figuras.js. Mapa: veículos estacionados aparecem com a figura deles; o marcador do
+  jogador continua a bolinha (figura/animação no mapa o usuário não gostou; decidir depois). Acampamento: o veículo
+  em uso no fundo, entre a Bancada e o Local de Descanso, e o sobrevivente em pé na frente dele, à direita (a pé, só
+  o sobrevivente no meio); jangada nas costas no chão ao lado; veículo levado pelo caminhão entre a Fogueira e a
+  Cozinha; barco que vai junto no chão ali, ou entre a Bancada e a Fogueira quando o lugar já tem veículo. Carretinha
+  não aparece (usuário não gostou); carretinha.webp ficou guardada.
+- PRÓXIMAS IMAGENS DO FLOW: 1º paisagem do camp conforme o lugar (textos passados ao usuário em 19/12); depois
+  bancadas, cidades/construções, menus.
 - Partes de animais até o combate voltar: floresta, campo, pântano e cabana de caçador; Carne de Rato em rua e lixão;
   Carne de Mutante na Zona. Receita nova Carne Picada (Cozinha nv1: Carne Crua x1 + Faca).
 - Revisão de itens: 18 receitas novas e usos novos (ver dados/bancadas.js). Radiação: Carvão Ativado −15 e mais fácil
@@ -155,7 +157,7 @@ Barcos acessórios: Barco a Motor criado com Carrinho Motorizado/moto ou maior (
 caminhão = ZAZ-968 e VAZ-2101; 1 barco por veículo; rota com 2ª travessia a pé depois de deixar o barco na margem
 para com "Sem barco para atravessar a água daqui."
 Figuras: tamanho de cada figura no mapa e no acampamento (Figuras.MAPA / Figuras.CAMP), lugares delas no acampamento,
-tipo e velocidade das animações no mapa, figura menor (85%) no zoom de longe.
+figura do estacionado menor (80%) no zoom de longe.
 
 ## Dicas técnicas
 - Scripts simples sem módulos; tudo em globalThis.

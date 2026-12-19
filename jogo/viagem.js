@@ -104,7 +104,6 @@
       icon: L.divIcon({ className: 'jogador', html: '<span class="pulso"></span><span class="ponto"></span>', iconSize: [0, 0] }),
       interactive: false, zIndexOffset: 20000
     }).addTo(mapa);
-    atualizarMarcador();
     linhaViagem = L.polyline([], { color: '#f4e7b5', weight: 3, opacity: 0.85, interactive: false }).addTo(mapa);
     linhaPrevia = L.polyline([], { color: '#f4e7b5', weight: 3, opacity: 0.95, dashArray: '7 7', interactive: false }).addTo(mapa);
     marcaDestino = L.marker(ponto(pos.lat, pos.lon), {
@@ -226,23 +225,6 @@
     return { lat: a.lat + (b.lat - a.lat) * f, lon: a.lon + (b.lon - a.lon) * f, km: a.km + (b.km - a.km) * f, k };
   }
 
-  // ---------------------------------------------------------------- figura do jogador no mapa
-  // você a pé ou o veículo em uso (Figuras), virado para o lado da viagem, mexendo enquanto anda;
-  // na água em cima do barco; carretinha com o barco atrás de veículo a motor.
-  let grupoFig = null, chaveFig = '', paraEsq = false, ouvindoFrota = false;
-  function atualizarMarcador() {
-    if (!marcador || !globalThis.Figuras) return;
-    if (!ouvindoFrota && globalThis.Inventario && Inventario.ouvir) { ouvindoFrota = true; Inventario.ouvir(() => { grupoFig = null; atualizarMarcador(); }); }
-    if (!grupoFig) grupoFig = Figuras.grupo();
-    const agua = !!(viagem && viagem.agua);
-    const b = agua ? barcoDaAgua() : null;
-    const e = { ...grupoFig, agua, barcoAgua: b ? b.id : null, andando: !!(viagem && !previa && !pausado), esq: paraEsq };
-    const k = [Figuras.chave(grupoFig), e.agua, e.barcoAgua, e.andando, e.esq].join('|');
-    if (k === chaveFig) return;
-    chaveFig = k;
-    marcador.setIcon(L.divIcon({ className: 'jogador', html: Figuras.htmlJogador(e), iconSize: [0, 0] }));
-  }
-
   function passo(agora) {
     const dt = ultimo ? Math.min(0.25, (agora - ultimo) / 1000) : 0;
     ultimo = agora;
@@ -253,7 +235,6 @@
       viagem.h += dh;
       const visivel = mapa.getBounds().contains(marcador.getLatLng());
       const p = posicaoEm(r, viagem.h);
-      if (Math.abs(p.lon - pos.lon) > 1e-7) paraEsq = p.lon < pos.lon;
       const dKm = Math.max(0, p.km - (viagem.kmAnt || 0));
       viagem.kmAnt = p.km;
       pos = { lat: p.lat, lon: p.lon };
@@ -292,7 +273,6 @@
       else painelViagem(r.km - p.km, r.horas - viagem.h);
     }
     if (avisoAte && agora > avisoAte && !viagem && !previa) { avisoAte = 0; esconder(); }
-    atualizarMarcador();
     requestAnimationFrame(passo);
   }
 
