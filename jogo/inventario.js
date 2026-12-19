@@ -108,20 +108,23 @@
 
   // ---------------------------------------------------------------- frota: veículos montados com lugar no mapa
   // Cada veículo é uma unidade { uid, id, dur, lat, lon, em }:
-  //   em uso      -> uid === ativo (vai com o personagem)
-  //   carregado   -> em = uid do veículo que o leva em cima (vai junto com ele)
+  //   em uso      -> uid === ativo (vai com o personagem). Barco/jangada NUNCA ficam em uso (são acessórios).
+  //   levado      -> em = uid de quem leva (carretinha/reboque/em cima) ou PE (a pé: nas costas / em travessia)
   //   estacionado -> lat/lon de onde ficou
+  // Quem leva o quê: CARREGA / vagaEm (dados/veiculos.js). O peso do que vai junto não conta na carga.
   const frota = [];
   let ativo = null;  // uid do veículo em uso
   let proxUid = 1;
   const RAIO_AQUI_KM = 0.5;
   const KM_GRAU = 111.195;
+  const PE = 'pe';
 
   const unid = (uid) => frota.find((v) => v.uid === uid) || null;
   const posPersonagem = () => (globalThis.Viagem && Viagem.posicao) || null;
+  const ehBarco = (v) => !!v && VEIC_BARCOS.includes(v.id);
   function comPersonagem(v) {
     for (let k = 0; v && k < 5; k++) {
-      if (v.uid === ativo) return true;
+      if (v.uid === ativo || v.em === PE) return true;
       v = v.em ? unid(v.em) : null;
     }
     return false;
@@ -147,26 +150,77 @@
     const p = posPersonagem();
     return !!(p && globalThis.Terreno && Terreno.terrenoEm && Terreno.terrenoEm(p.lat, p.lon) === 'agua');
   };
-  // O veículo "carregador" leva v em cima? (respeita a vaga de cada tipo)
-  function podeLevar(carregador, v) {
-    if (!carregador || !v || carregador.uid === v.uid) return false;
-    const cls = classeVeiculo(v.id);
-    const vagas = (CARREGA[carregador.id] || {})[cls] || 0;
-    if (!vagas) return false;
-    return frota.filter((x) => x.em === carregador.uid && x.uid !== v.uid && classeVeiculo(x.id) === cls).length < vagas;
+  // Quem leva as coisas do personagem agora: o veículo em uso ou ele mesmo (PE)
+  const levaAgora = () => unidadeAtiva() || PE;
+  const idLeva = (c) => (c === PE ? 'pe' : c.id);
+  const uidLeva = (c) => (c === PE ? PE : c.uid);
+  // "c" (unidade ou PE) leva v? Respeita 1 por vaga (barco / veículo)
+  function podeLevar(c, v) {
+    if (!c || !v || uidLeva(c) === v.uid) return false;
+    const vaga = vagaEm(idLeva(c), v.id);
+    if (!vaga) return false;
+    return !frota.some((x) => x.em === uidLeva(c) && x.uid !== v.uid && vagaEm(idLeva(c), x.id) === vaga);
   }
   function estacionarEm(v, p) {
     v.em = null;
     v.lat = p ? p.lat : null;
     v.lon = p ? p.lon : null;
   }
-  // Veículo do camp: o que está em uso; barco/jangada usa o veículo pequeno que vai em cima (ou a pé)
+  function levarCom(c, v) { v.em = uidLeva(c); v.lat = v.lon = null; }
+  // Veículo do camp: o que está em uso (barco/jangada não contam)
   function veiculoDoCamp() {
     const a = unidadeAtiva();
-    if (!a) return null;
-    if (!VEIC_BARCOS.includes(a.id)) return a.id;
-    const emCima = frota.find((x) => x.em === a.uid && VEIC_PEQUENOS.includes(x.id));
-    return emCima ? emCima.id : null;
+    return a ? a.id : null;
+  }
+
+  // Barco usado nos trechos de água (null = não atravessa). O barco leva você + o veículo em uso se for
+  // pequeno (até moto); carro, van e caminhão não vão no barco (BAV-485 e Mi-8 andam na água sozinhos).
+  // A pé também vale o barco que está aqui (estacionado ou em cima de um veículo parado aqui).
+  function barcoTravessia() {
+    const a = unidadeAtiva();
+    if (a && !VEIC_PEQUENOS.includes(a.id)) return null;
+    const pronto = (x) => x.dur > 0 && (!VEICULOS[x.id].comb || qtd(VEICULOS[x.id].comb) > 0);
+    const cand = frota.filter((x) => ehBarco(x) && pronto(x) && (comPersonagem(x) || (!a && estaAqui(x))));
+    cand.sort((x, y) => VEICULOS[y.id].vel.agua - VEICULOS[x.id].vel.agua);
+    return cand[0] || null;
+  }
+  // Sai com rota que passa pela água: o barco vai com o personagem
+  function embarcar() {
+    const b = barcoTravessia();
+    if (b && !comPersonagem(b)) { levarCom(PE, b); notificar(); }
+    return b;
+  }
+  // Desembarcou a pé: o que não dá para levar nas costas (Barco a Motor) fica estacionado na margem
+  function desembarcar() {
+    if (ativo) return;
+    const p = posPersonagem();
+    let saiu = false;
+    for (const x of frota) {
+      if (x.em !== PE || vagaEm('pe', x.id)) continue;
+      estacionarEm(x, p);
+      saiu = true;
+      if (globalThis.Diario) Diario.registrar(`${nomeV(x)} ficou na margem.`, 'viagem');
+    }
+    if (saiu) { atualizarViagem(); notificar(); }
+  }
+  // Arruma quem leva quem depois de carregar save antigo ou de trocar regras
+  function normalizarFrota() {
+    const a = unidadeAtiva();
+    if (a && ehBarco(a)) {
+      // save antigo: barco em uso -> o veículo pequeno que ia em cima passa a ser o em uso
+      const peq = frota.find((x) => x.em === a.uid && !ehBarco(x));
+      ativo = peq ? peq.uid : null;
+      if (peq) peq.em = null;
+      a.em = null;
+      if (podeLevar(levaAgora(), a)) levarCom(levaAgora(), a);
+      else estacionarEm(a, null);
+    }
+    for (const x of frota) {
+      if (!x.em || x.uid === ativo) continue;
+      const c = x.em === PE ? (ativo ? null : PE) : unid(x.em);
+      // sem posição: aposCarregar() põe onde o personagem está
+      if (!c || !vagaEm(idLeva(c), x.id)) estacionarEm(x, c && c !== PE ? posDe(c) : null);
+    }
   }
 
   let porNome = null, veicPorNome = null;
@@ -259,13 +313,15 @@
     const vid = resolverVeiculoId(idOuNome);
     if (vid) {
       if (!VEICULOS[vid]) return 0;
-      // Veículo novo fica aqui: em uso se estiver a pé, em cima do veículo em uso se couber, senão estacionado
+      // Veículo novo: a pé ele vira o em uso (barco não: é acessório); senão vai junto se couber, ou fica estacionado
       for (let k = 0; k < q; k++) {
         const v = { uid: 'v' + (proxUid++), id: vid, dur: VEICULOS[vid].durMax, lat: null, lon: null, em: null };
         frota.push(v);
-        const a = unidadeAtiva();
-        if (!a) { ativo = v.uid; combAcum = 0; }
-        else if (podeLevar(a, v)) v.em = a.uid;
+        if (!ativo && !ehBarco(v)) {
+          ativo = v.uid;
+          combAcum = 0;
+          for (const x of frota) if (x.em === PE && podeLevar(v, x)) levarCom(v, x);
+        } else if (podeLevar(levaAgora(), v)) levarCom(levaAgora(), v);
         else estacionarEm(v, posPersonagem());
       }
       if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades();
@@ -486,29 +542,36 @@
   // ---------------------------------------------------------------- Veículos montados: usar, estacionar, carregar
   function atualizarViagem() { if (globalThis.Viagem && Viagem.atualizarVelocidades) Viagem.atualizarVelocidades(); }
 
-  // Passa a usar o veículo uid (precisa estar aqui). O que estava em uso vai em cima dele, se couber,
-  // ou fica estacionado aqui (com o que levava em cima).
+  // Passa a usar o veículo uid (precisa estar aqui). O que estava em uso vai junto, se o novo levar, ou fica
+  // estacionado aqui. Barco/jangada que iam com você passam para o novo, se ele levar.
   function usarVeiculo(uid) {
     const t = unid(uid);
     if (!t || t.uid === ativo) return;
+    if (ehBarco(t)) return aviso('Barco é acessório: vai junto e é usado sozinho na água.');
     if (!estaAqui(t)) return aviso('Este veículo não está aqui: vá até ele.');
     if (naAgua()) return aviso('Chegue à margem antes de trocar de veículo.');
     const p = posPersonagem();
     const atual = unidadeAtiva();
+    const levavaAntes = atual ? atual.uid : PE;
     t.em = null; t.lat = null; t.lon = null;
-    let txt = `Em uso: ${nomeV(t)} (+${VEICULOS[t.id].carga} kg).`;
-    if (atual) {
-      if (podeLevar(t, atual)) { atual.em = t.uid; atual.lat = atual.lon = null; txt += ` ${nomeV(atual)} vai em cima.`; }
-      else { estacionarEm(atual, p); txt += ` ${nomeV(atual)} ficou estacionado aqui.`; }
-    }
     ativo = t.uid;
     combAcum = 0;
+    let txt = `Em uso: ${nomeV(t)} (+${VEICULOS[t.id].carga} kg).`;
+    if (atual) {
+      if (podeLevar(t, atual)) { levarCom(t, atual); txt += ` ${nomeV(atual)} vai junto.`; }
+      else { estacionarEm(atual, p); txt += ` ${nomeV(atual)} ficou estacionado aqui.`; }
+    }
+    for (const x of frota) {
+      if (x.em !== levavaAntes || x === atual || x === t) continue;
+      if (podeLevar(t, x)) { levarCom(t, x); txt += ` ${nomeV(x)} vai junto.`; }
+      else if (levavaAntes === PE) { estacionarEm(x, p); txt += ` ${nomeV(x)} ficou aqui.`; }
+    }
     atualizarViagem();
     aviso(txt);
     notificar();
   }
 
-  // Deixa o veículo em uso estacionado aqui (com o que leva em cima) e segue a pé
+  // Deixa o veículo em uso estacionado aqui e segue a pé (a jangada vai nas costas)
   function estacionarVeiculo() {
     const a = unidadeAtiva();
     if (!a) return;
@@ -516,27 +579,32 @@
     estacionarEm(a, posPersonagem());
     ativo = null;
     combAcum = 0;
+    let txt = `${nomeV(a)} ficou estacionado aqui. Seguindo a pé.`;
+    for (const x of frota) if (x.em === a.uid && podeLevar(PE, x)) { levarCom(PE, x); txt += ` ${nomeV(x)} vai nas costas.`; }
     atualizarViagem();
-    aviso(`${nomeV(a)} ficou estacionado aqui. Seguindo a pé.`);
+    aviso(txt);
     notificar();
   }
 
-  // Põe em cima do veículo em uso um veículo que está aqui
+  // Leva junto (no veículo em uso ou nas costas) um veículo/barco que está aqui
   function carregarVeiculo(uid) {
-    const v = unid(uid), a = unidadeAtiva();
-    if (!v || !a || !estaAqui(v)) return;
-    if (!podeLevar(a, v)) return aviso(`${nomeV(a)} não leva ${nomeV(v)} (sem vaga).`);
-    v.em = a.uid; v.lat = v.lon = null;
-    aviso(`${nomeV(v)} foi carregado no ${nomeV(a)}.`);
+    const v = unid(uid), c = levaAgora();
+    if (!v || v.uid === ativo || !estaAqui(v)) return;
+    if (!podeLevar(c, v)) return aviso(`${c === PE ? 'A pé' : nomeV(c)} não leva ${nomeV(v)}${vagaEm(idLeva(c), v.id) ? ' (já leva outro)' : ''}.`);
+    levarCom(c, v);
+    aviso(`${nomeV(v)} vai junto${c === PE ? ' (nas costas)' : ` com ${nomeV(c)}`}.`);
+    atualizarViagem();
     notificar();
   }
 
-  // Tira de cima e deixa estacionado aqui
+  // Deixa estacionado aqui
   function descarregarVeiculo(uid) {
     const v = unid(uid);
     if (!v || !v.em) return;
+    if (naAgua() && ehBarco(v) && comPersonagem(v)) return aviso('Chegue à margem antes de deixar o barco.');
     estacionarEm(v, posDe(v) || posPersonagem());
     aviso(`${nomeV(v)} ficou estacionado aqui.`);
+    atualizarViagem();
     notificar();
   }
 
@@ -577,8 +645,9 @@
     notificar();
   }
 
-  function gastarVeiculoKm(dKm) {
-    const u = unidadeAtiva();
+  // Gasta combustível e integridade de u (padrão: o veículo em uso; na água: o barco da travessia)
+  function gastarVeiculoKm(dKm, u) {
+    u = u || unidadeAtiva();
     if (!u || !VEICULOS[u.id] || !(dKm > 0)) return { ok: true };
     const v = VEICULOS[u.id];
     const mult = globalThis.Personagem && Personagem.multEconomiaMotor ? Personagem.multEconomiaMotor() : 1;
@@ -650,13 +719,14 @@
   const kmCurto = (km) => (Number.isFinite(km) ? km.toLocaleString('pt-BR', { maximumFractionDigits: km < 10 ? 1 : 0 }) + ' km' : '?');
   function ondeEsta(v) {
     if (v.uid === ativo) return 'em uso';
+    if (v.em === PE) return ehBarco(v) && !vagaEm('pe', v.id) ? 'com você (travessia)' : 'nas costas';
     const c = v.em ? unid(v.em) : null;
-    if (c) return `no ${nomeV(c)}` + (estaAqui(v) ? '' : ` · a ${kmCurto(kmAte(v))}`);
+    if (c) return `com ${nomeV(c)}` + (estaAqui(v) ? '' : ` · a ${kmCurto(kmAte(v))}`);
     return estaAqui(v) ? 'estacionado aqui' : `a ${kmCurto(kmAte(v))}`;
   }
   // Estações que o veículo leva (camp por veículo)
   function textoCamp(id) {
-    if (VEIC_BARCOS.includes(id)) return 'Só para a água: o camp é o do veículo pequeno que vai em cima (ou a pé).';
+    if (VEIC_BARCOS.includes(id)) return 'Acessório: não entra no camp.';
     const c = CAMP_VEICULO[id] || CAMP_APE;
     const ORDEM = ['fogueira', 'descanso', 'bancada', 'cozinha', 'quimica', 'gerador', 'fundicao', 'curtume', 'alambique', 'estufa'];
     return ORDEM.filter((k) => c[k]).map((k) => {
@@ -666,37 +736,56 @@
       return c[k] < B.niveis.length ? `${B.nome} (simples)` : B.nome;
     }).join(', ');
   }
+  const listaNomes = (ids) => ids.map((id) => VEICULOS[id].nome).join(', ');
+  // O que leva em terra (não conta no peso)
   function textoLeva(id) {
-    const cg = CARREGA[id];
-    if (!cg) return '';
-    return [cg.pequeno ? `${cg.pequeno} veículo pequeno (até moto)` : '', cg.barco ? `${cg.barco} barco (jangada ou barco a motor)` : ''].filter(Boolean).join(' + ');
+    const c = CARREGA[id] || {};
+    const partes = [];
+    if (c.veiculo) partes.push(`1 veículo: ${listaNomes(c.veiculo)}`);
+    if (c.barco) partes.push(`1 barco: ${listaNomes(c.barco)}`);
+    return partes.length ? partes.join(' + ') : 'nada';
+  }
+  // Na água
+  function textoAgua(id) {
+    const v = VEICULOS[id];
+    if (VEIC_BARCOS.includes(id)) return `${v.vel.agua} km/h · leva você + 1 veículo pequeno (até moto); carro não vai`;
+    if (v.vel.agua > 0) return `${v.vel.agua} km/h (atravessa sozinho)`;
+    if (VEIC_PEQUENOS.includes(id)) return 'atravessa no barco/jangada que vai junto';
+    return 'não vai no barco: só por ponte (deixe na margem e atravesse)';
   }
   function detalheVeiculo(u) {
     const v = VEICULOS[u.id];
-    const a = unidadeAtiva();
+    const barco = ehBarco(u);
+    const c = levaAgora();
     const aqui = estaAqui(u);
     const dAt = Math.round(u.dur);
     const rep = pecaReparoVeiculo(u.id);
-    const emCima = frota.filter((x) => x.em === u.uid);
+    const junto = frota.filter((x) => x.em === u.uid);
     let h = `<h3>${esc(v.nome)}</h3><div class="bp-sub">${esc(ondeEsta(u))}</div>` +
       `<div class="bp-linhas">` +
-      `<div><span>Bônus de Carga</span><b>+${v.carga.toLocaleString('pt-BR')} kg</b></div>` +
-      `<div><span>Estrada / Campo / Floresta / Pântano</span><b>${v.vel.estrada} / ${v.vel.campo} / ${v.vel.floresta} / ${v.vel.pantano} km/h</b></div>` +
-      `<div><span>Água</span><b>${v.vel.agua > 0 ? v.vel.agua + ' km/h (navega)' : 'não atravessa (só por ponte)'}</b></div>` +
+      (barco ? '' : `<div><span>Bônus de Carga</span><b>+${v.carga.toLocaleString('pt-BR')} kg</b></div>`) +
+      (barco ? '' : `<div><span>Estrada / Campo / Floresta / Pântano</span><b>${v.vel.estrada} / ${v.vel.campo} / ${v.vel.floresta} / ${v.vel.pantano} km/h</b></div>`) +
+      `<div><span>Água</span><b>${esc(textoAgua(u.id))}</b></div>` +
       `<div><span>Combustível</span><b>${v.comb ? `${ITENS[v.comb].nome} (${v.mlKm} ml/km · tem ${qtd(v.comb).toLocaleString('pt-BR')} ml)` : 'Não consome combustível'}</b></div>` +
       `<div><span>Integridade</span><b>${dAt} / ${v.durMax} km</b></div>` +
       `<div><span>Camp</span><b>${esc(textoCamp(u.id))}</b></div>` +
-      (CARREGA[u.id] ? `<div><span>Leva em cima</span><b>${esc(textoLeva(u.id))}${emCima.length ? ' · agora: ' + esc(emCima.map(nomeV).join(', ')) : ''}</b></div>` : '') +
+      (barco ? '' : `<div><span>Leva junto</span><b>${esc(textoLeva(u.id))}${junto.length ? ' · agora: ' + esc(junto.map(nomeV).join(', ')) : ''}</b></div>`) +
       `</div><div class="inv-acoes">`;
     if (u.uid === ativo) {
       h += `<button class="bp-acao" data-estacionar="1">Estacionar aqui (seguir a pé)</button>`;
-      for (const x of emCima) h += `<button class="inv-btn-sec" data-descarregar="${x.uid}">Descarregar ${esc(nomeV(x))} aqui</button>`;
+      for (const x of junto) h += `<button class="inv-btn-sec" data-descarregar="${x.uid}">Deixar ${esc(nomeV(x))} aqui</button>`;
     } else if (aqui) {
-      const vaiEmCima = a && podeLevar(u, a);
-      h += `<button class="bp-acao" data-usarveic="${u.uid}">Usar este veículo</button>`;
-      if (a) h += `<div class="bp-sub">${esc(nomeV(a))} ${vaiEmCima ? 'vai em cima dele' : 'fica estacionado aqui'}.</div>`;
-      if (u.em) h += `<button class="inv-btn-sec" data-descarregar="${u.uid}">Descarregar aqui</button>`;
-      else if (a && podeLevar(a, u)) h += `<button class="inv-btn-sec" data-carregar="${u.uid}">Carregar no ${esc(nomeV(a))}</button>`;
+      const a = unidadeAtiva();
+      if (!barco) {
+        h += `<button class="bp-acao" data-usarveic="${u.uid}">Usar este veículo</button>`;
+        if (a) h += `<div class="bp-sub">${esc(nomeV(a))} ${podeLevar(u, a) ? 'vai junto' : 'fica estacionado aqui'}.</div>`;
+      } else {
+        h += `<div class="bp-sub">Acessório: vai junto e é usado sozinho nos trechos de água.</div>`;
+      }
+      if (comPersonagem(u)) h += `<button class="inv-btn-sec" data-descarregar="${u.uid}">Deixar aqui</button>`;
+      else if (podeLevar(c, u)) h += `<button class="${barco ? 'bp-acao' : 'inv-btn-sec'}" data-carregar="${u.uid}">Levar junto${c === PE ? ' (nas costas)' : ` com ${esc(nomeV(c))}`}</button>`;
+      else if (barco) h += `<div class="bp-sub">${c === PE ? 'A pé' : esc(nomeV(c))} não leva ${esc(v.nome)}${vagaEm(idLeva(c), u.id) ? ' (já leva outro)' : ''}.</div>`;
+      if (u.em && !comPersonagem(u)) h += `<button class="inv-btn-sec" data-descarregar="${u.uid}">Tirar de ${esc(nomeV(unid(u.em)))}</button>`;
     } else {
       h += `<button class="bp-acao" data-irveic="${u.uid}">Ir até ele (${esc(kmCurto(kmAte(u)))})</button>`;
     }
@@ -939,7 +1028,7 @@
     iniciar, abrir, fechar, alternar,
     qtd, adicionar, remover, podeAdicionar, resolverId, resolverVeiculoId, infoVeiculo,
     equiparMochila, equiparVeiculo, durVeiculoAtual, gastarVeiculoKm, desmontarPeca, textoDesmontar,
-    usarVeiculo, estacionarVeiculo, carregarVeiculo, descarregarVeiculo, veiculoDoCamp, posVeiculo: (uid) => { const u = unid(uid); return u ? posDe(u) : null; },
+    usarVeiculo, estacionarVeiculo, carregarVeiculo, descarregarVeiculo, veiculoDoCamp, barcoTravessia, embarcar, desembarcar, posVeiculo: (uid) => { const u = unid(uid); return u ? posDe(u) : null; },
     lerLeitura, arrombarCofre, COFRES, LEITURA,
     ouvir(f) { ouvintes.push(f); },
     get pesoAtual() { return pesoAtual(); },
@@ -970,7 +1059,7 @@
       if (Array.isArray(d.frota)) {
         for (const v of d.frota) if (v && VEICULOS[v.id]) frota.push({ uid: v.uid, id: v.id, dur: Number(v.dur ?? VEICULOS[v.id].durMax), lat: v.lat ?? null, lon: v.lon ?? null, em: v.em || null });
         ativo = d.ativo && unid(d.ativo) ? d.ativo : null;
-        for (const v of frota) if (v.em && !unid(v.em)) v.em = null;
+        for (const v of frota) if (v.em && v.em !== PE && !unid(v.em)) v.em = null;
       } else if (d.garagem) {
         // Save antigo (garagem por tipo): vira unidades; posição definida em aposCarregar()
         const dur = d.durVeiculos || {};
@@ -984,6 +1073,7 @@
         }
       }
       for (const v of frota) { const n = Number(String(v.uid).slice(1)); if (n >= proxUid) proxUid = n + 1; }
+      normalizarFrota();
       mochila = d.mochila || null;
       combAcum = Number(d.combAcum) || 0;
       notificar();
@@ -993,8 +1083,7 @@
       const p = posPersonagem();
       for (const v of frota) {
         if (v.uid === ativo || v.em || Number.isFinite(v.lat)) continue;
-        const a = unidadeAtiva();
-        if (a && podeLevar(a, v)) v.em = a.uid;
+        if (podeLevar(levaAgora(), v)) levarCom(levaAgora(), v);
         else estacionarEm(v, p);
       }
       atualizarViagem();

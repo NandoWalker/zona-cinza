@@ -32,11 +32,23 @@ LOTE DE 18/12 (2ª parte, aprovado pelo usuário: "perfeito, pau"):
   Bicicleta com Carrinho, Jangada (só na margem de rio/lago, até 1 km da água).
 - MESA DE LEITURA REMOVIDA: "Ler" (livro/revista) e "Arrombar" (cofres) são botões no Inventário e no chão do Procurar.
 - FROTA (inventario.js): cada veículo é uma unidade com lugar no mapa. Em uso / em cima de outro / estacionado.
-  Inventário > Veículos: Usar, Estacionar aqui (seguir a pé), Carregar no X, Descarregar aqui, Reparar, Ir até ele.
+  Inventário > Veículos: Usar, Estacionar aqui (seguir a pé), Levar junto, Deixar aqui, Reparar, Ir até ele.
   Veículos estacionados aparecem no mapa (vários no mesmo lugar = um marcador "N veículos"); clicar = ir até lá.
-  Caminhão leva 1 veículo pequeno (até moto) + 1 barco. Jangada leva 1 veículo pequeno (até moto); carro não vai.
-  Barco a Motor só se cria com caminhão em uso. Jangada e Barco não contam para o camp (vale o pequeno que vai em cima,
-  ou a pé). Carros e Van só atravessam rio por ponte; BAV-485 é anfíbio. Save antigo (garagem) vira unidades.
+  Save antigo (garagem) vira unidades.
+- BARCOS SÃO ACESSÓRIOS (pedido do usuário): Jangada e Barco a Motor não têm "Usar", não contam para o camp nem
+  para a carga; vão junto e são usados sozinhos nos trechos de água. O peso do que vai junto não conta.
+  Quem leva o quê (CARREGA em dados/veiculos.js):
+  | A pé, Bicicleta, Bic. com Carrinho | Jangada (nas costas) |
+  | Carrinho Motorizado, Moto | Jangada ou Barco (reboque) |
+  | Carros (ZAZ, VAZ, GAZ-24, UAZ-469, Volga Preto), Van | Jangada ou Barco (carretinha) |
+  | Caminhões (GAZ-66, ZIL-130, BAV-485, KAMAZ, KrAZ-255) | 1 veículo pequeno ou carro pequeno (ZAZ-968, VAZ-2101) + 1 barco |
+  | Mi-8 | nada |
+  Na água o barco leva você + o veículo em uso se for pequeno (até moto). Carro, Van e caminhão não vão no barco:
+  só por ponte (deixe na margem e atravesse a pé). BAV-485 é anfíbio; Mi-8 voa.
+  A pé com Barco a Motor: depois da travessia o barco fica estacionado na margem; a jangada vai nas costas.
+  Trocar de veículo: o barco passa para o novo se ele levar; senão fica estacionado.
+  Barco a Motor (Bancada nv3) exige veículo em uso que leve barco (Carrinho Motorizado, moto ou maior). Save antigo
+  com jangada em uso: o veículo pequeno que estava em cima vira o veículo em uso.
 - Partes de animais até o combate voltar: floresta, campo, pântano e cabana de caçador; Carne de Rato em rua e lixão;
   Carne de Mutante na Zona. Receita nova Carne Picada (Cozinha nv1: Carne Crua x1 + Faca).
 - Revisão de itens: 18 receitas novas e usos novos (ver dados/bancadas.js). Radiação: Carvão Ativado −15 e mais fácil
@@ -113,6 +125,9 @@ Gerador das cidades: ferramentas/mapa/gerar_cidades.py (lê locais.js + parquet 
 - Lote 18/12 (2ª parte): camp de cada veículo, À mão, Jangada só na margem, frota (usar/carregar/estacionar/marcador
   no mapa/salvar e recarregar/save antigo), morte (sede, item, save com Vida 0), dormir tira radiação, clique no nome
   de Chornobyl, botão de teste. Progressão: todos os veículos montáveis em sequência (bicicleta → … → caminhões/Mi-8).
+- Barcos acessórios (19/12): a pé com jangada nas costas atravessa; moto com Barco a Motor atravessa (gasta gasolina e
+  integridade do barco); carro dá a volta por ponte; a pé com o barco da moto estacionada atravessa e o barco fica na
+  margem; barco sem "Usar"; caminhão leva VAZ + barco; salvar/recarregar; save antigo com jangada em uso.
 - Nível 10: escolha de perk, novo ponto no nível 11, tudo salvo ao recarregar.
 - HUD do acampamento: correto.
 - Carro Elétrico removido (pedido do usuário).
@@ -129,6 +144,9 @@ Lote 18/12 (2ª parte): chances das partes de animais, ingredientes das 18 recei
 (Aguardente) e x4 (Uísque), Quitina Tratada x20 na armadura e x5 por lote, chances do Carvão Ativado, níveis de Gerador e
 Descanso de cada veículo, Cimento foi para o Tijolo Refratário (não há mais aprimorar), raio de 1 km da água para a
 Jangada, 20 L de combustível no botão de teste, 0,5 km = "aqui" para veículo estacionado.
+Barcos acessórios: Barco a Motor criado com Carrinho Motorizado/moto ou maior (antes só caminhão); carro pequeno no
+caminhão = ZAZ-968 e VAZ-2101; 1 barco por veículo; rota com 2ª travessia a pé depois de deixar o barco na margem
+para com "Sem barco para atravessar a água daqui."
 
 ## Dicas técnicas
 - Scripts simples sem módulos; tudo em globalThis.

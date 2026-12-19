@@ -88,7 +88,7 @@
   function restricaoReceita(nomeRec) {
     if (nomeRec === 'Barco a Motor') {
       const a = globalThis.Inventario && Inventario.veiculoAtivo;
-      if (!CAMINHOES.includes(a)) return 'Só com caminhão em uso: o barco vai na carretinha.';
+      if (!a || vagaEm(a, 'barco_motor') !== 'barco') return 'Precisa de um veículo em uso que leve o barco (Carrinho Motorizado, moto ou maior).';
     }
     if (nomeRec === 'Jangada') {
       const p = globalThis.Viagem && Viagem.posicao;
@@ -514,7 +514,7 @@
     if (ehVeic) {
       const fr = Inventario.frota, u = fr[fr.length - 1];
       const c = u && u.em ? fr.find((x) => x.uid === u.em) : null;
-      onde = !u ? '' : u.emUso ? ' (em uso)' : c ? ` (em cima do ${c.nome})` : ' (estacionado aqui)';
+      onde = !u ? '' : u.emUso ? ' (em uso)' : u.em === 'pe' ? ' (nas costas)' : c ? ` (vai junto com ${c.nome})` : ' (estacionado aqui)';
     }
     feedback(`Criado: ${nomeProduto(idSaida)}${qtdSaida > 1 ? ' x' + qtdSaida : ''}${onde}` +
       (noChao > 0 ? ` · sem espaço na mochila: ${noChao === qtdSaida ? 'ficou' : noChao + ' ficaram'} no chão do local` : ''), false);

@@ -311,17 +311,35 @@
     mi8:         { fogueira: 3, descanso: 8, bancada: 10, cozinha: 10, quimica: 7, gerador: 7 }
   };
 
-  // ---------------------------------------------------------------- o que cada veículo leva em cima
-  //   pequeno: bicicleta, bicicleta com carrinho, carrinho motorizado ou moto | barco: jangada ou barco a motor
+  // ---------------------------------------------------------------- quem leva quem (carretinha, reboque, nas costas)
+  // Jangada e Barco a Motor são ACESSÓRIOS: não são veículo em uso, não entram no camp; vão junto e são
+  // usados sozinhos nos trechos de água. O peso do que vai junto NÃO conta na carga.
+  //   Em terra: CARREGA[quem leva] = { barco: [o que leva de barco], veiculo: [o que leva de veículo] } (1 de cada)
+  //             'pe' = a pé (jangada nas costas)
+  //   Na água:  o barco leva você + o veículo em uso, se for pequeno (até moto). Carro não vai no barco.
   const VEIC_PEQUENOS = ['bicicleta', 'bicicleta_carrinho', 'carrinho_motorizado', 'motocicleta'];
+  const CARROS_PEQUENOS = ['zaz968', 'vaz2101'];
   const VEIC_BARCOS = ['jangada', 'barco_motor'];
   const CAMINHOES = ['gaz66', 'zil130', 'bav485', 'kamaz', 'kraz255'];
-  const CARREGA = { jangada: { pequeno: 1 } };
-  for (const id of CAMINHOES) CARREGA[id] = { pequeno: 1, barco: 1 };
-  const classeVeiculo = (id) => (VEIC_PEQUENOS.includes(id) ? 'pequeno' : VEIC_BARCOS.includes(id) ? 'barco' : null);
+  const CARREGA = {
+    pe: { barco: ['jangada'] },
+    bicicleta: { barco: ['jangada'] },
+    bicicleta_carrinho: { barco: ['jangada'] },
+    carrinho_motorizado: { barco: VEIC_BARCOS },
+    motocicleta: { barco: VEIC_BARCOS },
+    mi8: {}
+  };
+  for (const id of ['zaz968', 'vaz2101', 'gaz24', 'uaz469', 'volga_preto', 'uaz452']) CARREGA[id] = { barco: VEIC_BARCOS };
+  for (const id of CAMINHOES) CARREGA[id] = { barco: VEIC_BARCOS, veiculo: [...VEIC_PEQUENOS, ...CARROS_PEQUENOS] };
+  // Vaga que o item ocupa em quem leva ('barco' | 'veiculo' | null = não leva)
+  function vagaEm(quemLeva, vid) {
+    const c = CARREGA[quemLeva] || {};
+    if (VEIC_BARCOS.includes(vid)) return (c.barco || []).includes(vid) ? 'barco' : null;
+    return (c.veiculo || []).includes(vid) ? 'veiculo' : null;
+  }
 
   Object.assign(globalThis, {
     VEICULOS, VEICULOS_QUEBRADOS, CARCACAS, DESTROCOS, DESMONTAR_PECAS, VEICULOS_APELIDOS, VEICULOS_GRUPOS,
-    CAMP_APE, CAMP_VEICULO, VEIC_PEQUENOS, VEIC_BARCOS, CAMINHOES, CARREGA, classeVeiculo
+    CAMP_APE, CAMP_VEICULO, VEIC_PEQUENOS, CARROS_PEQUENOS, VEIC_BARCOS, CAMINHOES, CARREGA, vagaEm
   });
 })();

@@ -1,4 +1,6 @@
-// Movimento do personagem pelo mapa (a pé ou com veículo equipado, inclusive barcos e anfíbios na água).
+// Movimento do personagem pelo mapa (a pé ou com veículo em uso; anfíbio e helicóptero andam na água sozinhos).
+// Barco/jangada são acessórios: se vão junto (Inventario.barcoTravessia), a rota pode passar pela água e esses
+// trechos são feitos no barco (velocidade, combustível e desgaste do barco); em terra volta ao veículo em uso.
 //   * Clique no mapa ou num local -> mostra a rota (melhor caminho para o meio de transporte atual) e o tempo.
 //   * "Ir" confirma; "Cancelar" descarta. Enquanto a rota é mostrada, o personagem fica parado.
 //   * Em deslocamento, o relógio avança, as barras caem (Status) e veículos a motor consomem combustível/durabilidade.
@@ -29,36 +31,70 @@
     return { id: vid, ...v };
   }
 
-  function modoAtividade() {
+  // Barco que faz a travessia agora (só quando o veículo em uso não anda na água sozinho)
+  function barcoDaAgua() {
+    const v = veiculoOperacional();
+    if (v && v.vel.agua > 0) return null;
+    return globalThis.Inventario && Inventario.barcoTravessia ? Inventario.barcoTravessia() : null;
+  }
+  const naAguaEm = (p) => !!(p && Terreno.terrenoEm(p.lat, p.lon) === 'agua');
+
+  function modoAtividade(naAgua) {
+    if (naAgua) {
+      const b = barcoDaAgua();
+      if (b) return VEICULOS[b.id].comb ? 'dirigir' : 'pedalar';
+    }
     const v = veiculoOperacional();
     if (!v) return 'andar';
     if (v.comb) return 'dirigir';
     return 'pedalar';
   }
 
+  // Quilômetros da rota que passam pela água (amostra os segmentos a cada ~150 m)
+  function kmNaAgua(rota) {
+    const p = rota.pontos;
+    let km = 0;
+    for (let k = 0; k + 1 < p.length; k++) {
+      const a = p[k], b = p[k + 1], d = b.km - a.km;
+      if (!(d > 0)) continue;
+      const n = Math.max(1, Math.ceil(d / 0.15));
+      for (let i = 0; i < n; i++) {
+        const f = (i + 0.5) / n;
+        if (Terreno.terrenoEm(a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f) === 'agua') km += d / n;
+      }
+    }
+    return km;
+  }
+
   function atualizarVelocidades() {
     if (!globalThis.Terreno || !Terreno.definirVelocidades) return;
     const v = veiculoOperacional();
     const bd = globalThis.Acampamento ? Acampamento.bomDescanso : 0;
+    let mapaVel;
     if (v) {
       const mult = 1 + bd * 0.10;
-      const mapaVel = {};
+      mapaVel = {};
       for (const k of ['agua', 'estrada', 'campo', 'floresta', 'pantano']) {
         mapaVel[k] = (v.vel[k] || 0) * mult;
       }
-      Terreno.definirVelocidades(mapaVel);
     } else {
       const multPerk = 1 + (globalThis.Personagem ? Personagem.nivelPerk('maratonista') * 0.10 : 0);
       const bonusDescanso = bd > 0 ? 3 : 0;
       const base = Terreno.VELOCIDADE_A_PE;
-      Terreno.definirVelocidades({
+      mapaVel = {
         agua: 0,
         estrada: (base.estrada + bonusDescanso) * multPerk,
         campo: (base.campo + bonusDescanso) * multPerk,
         floresta: (base.floresta + bonusDescanso * 0.7) * multPerk,
         pantano: (base.pantano + bonusDescanso * 0.4) * multPerk
-      });
+      };
     }
+    // Barco/jangada que vai junto: a água vira caminho, na velocidade do barco
+    if (!(mapaVel.agua > 0)) {
+      const b = barcoDaAgua();
+      if (b) mapaVel.agua = VEICULOS[b.id].vel.agua * (1 + bd * 0.10);
+    }
+    Terreno.definirVelocidades(mapaVel);
   }
 
   function iniciar(op) {
@@ -133,6 +169,18 @@
       const vBruto = VEICULOS[Inventario.veiculoAtivo];
       combHtml = `<div class="sub aviso">${esc(vBruto.nome)} sem combustível ou quebrado: rota calculada a pé.</div>`;
     }
+    const b = barcoDaAgua();
+    const kmAgua = b ? kmNaAgua(r) : 0;
+    if (b && kmAgua > 0.05) {
+      const vb = VEICULOS[b.id];
+      let t = `Água: ${kmTxt(kmAgua)} de ${vb.nome}`;
+      if (vb.comb) {
+        const mult = globalThis.Personagem && Personagem.multEconomiaMotor ? Personagem.multEconomiaMotor() : 1;
+        t += ` · ${ITENS[vb.comb].nome} est. ${Math.ceil(kmAgua * vb.mlKm * mult).toLocaleString('pt-BR')} ml (tem ${Inventario.qtd(vb.comb).toLocaleString('pt-BR')} ml)`;
+      }
+      if (!Inventario.veiculoAtivo && !vagaEm('pe', b.id)) t += ' · do outro lado o barco fica na margem';
+      combHtml += `<div class="sub">${esc(t)}</div>`;
+    }
 
     mostrar(`<div class="titulo">${esc(nome || 'Ponto no mapa')}</div>` +
       `<div class="linha">${kmTxt(r.km)} · ${Tempo.duracao(r.horas)} ${esc(meioTxt)}</div>` +
@@ -145,7 +193,9 @@
   function confirmar() {
     if (!previa || !previa.rota) return fecharPrevia();
     if (globalThis.Inventario && Inventario.sobrecarregado) return;
-    viagem = { rota: previa.rota, nome: previa.nome, h: 0, kmAnt: 0 };
+    viagem = { rota: previa.rota, nome: previa.nome, h: 0, kmAnt: 0, agua: naAguaEm(pos) };
+    viagem.kmAgua = barcoDaAgua() ? kmNaAgua(viagem.rota) : 0;
+    if (viagem.kmAgua > 0) Inventario.embarcar();
     previa = null;
     linhaPrevia.setLatLngs([]);
     linhaViagem.setLatLngs(viagem.rota.pontos.map((p) => ponto(p.lat, p.lon)));
@@ -180,7 +230,7 @@
     ultimo = agora;
     if (viagem && !previa && !pausado && dt > 0) {
       const r = viagem.rota;
-      const ativ = modoAtividade();
+      const ativ = modoAtividade(viagem.agua);
       const dh = Math.min(dt / Tempo.SEGUNDOS_POR_HORA, r.horas - viagem.h, Status.horasAteParar(ativ));
       viagem.h += dh;
       const visivel = mapa.getBounds().contains(marcador.getLatLng());
@@ -194,11 +244,25 @@
       Status.gastar(ativ, dh);
 
       let falhaVeic = null;
-      if (veiculoOperacional() && dKm > 0) {
+      const vOp = veiculoOperacional();
+      const naAgua = naAguaEm(pos);
+      const bAgua = naAgua ? barcoDaAgua() : null;
+      if (naAgua && viagem.kmAgua > 0 && !(vOp && vOp.vel.agua > 0) && !bAgua) {
+        // ex.: segunda travessia a pé depois que o Barco a Motor ficou na outra margem
+        falhaVeic = 'Sem barco para atravessar a água daqui.';
+      } else if (bAgua && dKm > 0) {
+        // trecho de água: gasta o barco, não o veículo que vai em cima dele
+        const resB = Inventario.gastarVeiculoKm(dKm, bAgua);
+        if (resB.semCombustivel) falhaVeic = `${VEICULOS[bAgua.id].nome}: combustível esgotado!`;
+        else if (resB.quebrou) falhaVeic = `${VEICULOS[bAgua.id].nome} quebrou (0 km de integridade)!`;
+      } else if (vOp && dKm > 0) {
         const resV = Inventario.gastarVeiculoKm(dKm);
         if (resV.semCombustivel) falhaVeic = 'Combustível esgotado! Veículo parou.';
         else if (resV.quebrou) falhaVeic = 'O veículo sofreu pane mecânica (0 km de integridade)!';
       }
+      // saiu da água a pé: o Barco a Motor fica na margem (a jangada vai nas costas)
+      if (viagem.agua && !naAgua) Inventario.desembarcar();
+      viagem.agua = naAgua;
 
       if (visivel && !mapa.getBounds().pad(-0.15).contains(marcador.getLatLng())) {
         mapa.panTo(marcador.getLatLng(), { animate: true, duration: 0.6 });
@@ -269,7 +333,7 @@
       linhaPrevia.setLatLngs([]);
       const v = d.viagem;
       if (v && v.rota && Array.isArray(v.rota.pontos) && v.rota.pontos.length && Number.isFinite(v.h)) {
-        viagem = { rota: v.rota, nome: v.nome || null, h: v.h, kmAnt: Number(v.kmAnt) || 0 };
+        viagem = { rota: v.rota, nome: v.nome || null, h: v.h, kmAnt: Number(v.kmAnt) || 0, agua: !!v.agua, kmAgua: Number(v.kmAgua) || 0 };
         const p = posicaoEm(v.rota, v.h);
         linhaViagem.setLatLngs([ponto(pos.lat, pos.lon)].concat(v.rota.pontos.slice(p.k + 1).map((q) => ponto(q.lat, q.lon))));
         const fim = v.rota.pontos[v.rota.pontos.length - 1];
