@@ -23,6 +23,9 @@
     curtume: [545, 1000], quimica: [960, 1000], alambique: [1375, 1000]
   };
   const ESCALA = 0.95;
+  // onde fica o veículo em uso (ou você a pé): fundo do camp, entre a Bancada e o Local de Descanso
+  const LUGAR_VEICULO = [1032, 386];
+  let chaveFig = '';
 
   // Rendimento de Fogo por combustível na Fogueira (conforme bancadas.js)
   const COMBUSTIVEIS_FOGO = [
@@ -285,13 +288,14 @@
   function desenhaCena() {
     const pos = (id) => LUGAR[id];
     const ordem = Object.keys(LUGAR).filter((id) => niveis[id] > 0).sort((a, b) => pos(a)[1] - pos(b)[1] || pos(a)[0] - pos(b)[0]);
-    let est = '', rot = '';
+    let rot = '';
+    const pecas = []; // { y, svg } desenhadas de trás (y menor) para a frente
     for (const id of ordem) {
       const [x, y] = pos(id), n = niveis[id];
       const [w, h] = ArteAcampamento.caixa[id];
-      est += `<g class="estacao" data-id="${id}" transform="translate(${x} ${y}) scale(${ESCALA})">` +
+      pecas.push({ y, svg: `<g class="estacao" data-id="${id}" transform="translate(${x} ${y}) scale(${ESCALA})">` +
         `<rect class="alvo" x="${-w / 2}" y="${-h}" width="${w}" height="${h + 20}" fill="transparent"/>` +
-        `<g class="arte">${ArteAcampamento.desenhar(id, n)}</g></g>`;
+        `<g class="arte">${ArteAcampamento.desenhar(id, n)}</g></g>` });
       const nome = BANCADAS[id].nome;
       const nv = COM_NIVEL.has(id) || n < max(id) ? `Nv ${n}` : '';
       const wn = nome.length * 11.4 + 24, wv = nv ? nv.length * 10.4 + 18 : 0, wt = wn + wv;
@@ -300,7 +304,13 @@
         (nv ? `<rect class="r-nv" x="${wn}" width="${wv}" height="30" rx="4"/>` : '') +
         `<text x="12" y="21">${esc(nome)}</text>` + (nv ? `<text class="t-nv" x="${wn + 9}" y="21">${nv}</text>` : '') + `</g>`;
     }
-    cena.querySelector('#a-estacoes').innerHTML = est;
+    // você e o que está com você (veículo em uso, carretinha com barco, jangada, veículo levado), no fundo do camp
+    if (globalThis.Figuras) {
+      const g = Figuras.grupo();
+      chaveFig = Figuras.chave(g);
+      pecas.push(...Figuras.svgCamp(g, LUGAR_VEICULO[0], LUGAR_VEICULO[1]));
+    }
+    cena.querySelector('#a-estacoes').innerHTML = pecas.sort((a, b) => a.y - b.y).map((p) => p.svg).join('');
     cena.querySelector('#a-rotulos').innerHTML = rot;
     atualizaHudRecursos();
   }
@@ -622,7 +632,7 @@
         const antes = veicCamp;
         recalcularNiveis();
         if (!aberto) return;
-        if (antes !== veicCamp) desenhaCena();
+        if (antes !== veicCamp || (globalThis.Figuras && Figuras.chave(Figuras.grupo()) !== chaveFig)) desenhaCena();
         if (sel && niveis[sel] <= 0) fechaPainel();
         atualizaHudRecursos();
         if (!painel.hidden) desenhaPainel();

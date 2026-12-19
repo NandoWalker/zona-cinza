@@ -125,15 +125,16 @@
     }
     #status-extra b { color: #f4e7b5; }
     .jogador, .destino, .veic-est { background: none; border: none; }
-    .veic-est .ic {
-      position: absolute; left: -11px; top: -11px; width: 22px; height: 22px; box-sizing: border-box; border-radius: 4px;
-      background: rgba(26, 25, 22, .92); border: 2px solid #e0b25a; display: grid; place-items: center; cursor: pointer;
-      color: #e0b25a; box-shadow: 0 0 0 2px rgba(0,0,0,.35);
+    /* veículo estacionado: a figura dele em pé no ponto */
+    .veic-est .fig {
+      position: absolute; left: 0; bottom: -3px; transform: translateX(-50%); cursor: pointer; line-height: 0;
+      filter: drop-shadow(0 0 1px #000) drop-shadow(0 2px 2px rgba(0,0,0,.75));
     }
-    .veic-est .ic:hover { background: #3a362c; }
-    .veic-est .ic svg { width: 14px; height: 14px; fill: currentColor; }
+    .veic-est .fig img { display: block; }
+    .veic-est .fig:hover { filter: drop-shadow(0 0 2px #e0b25a) drop-shadow(0 0 2px #e0b25a) drop-shadow(0 2px 2px rgba(0,0,0,.75)); }
+    #mapa.z-longe .veic-est .fig img { scale: .8; transform-origin: 50% 100%; }
     .veic-est .nome {
-      position: absolute; top: 12px; left: 0; transform: translateX(-50%); white-space: nowrap; cursor: pointer;
+      position: absolute; top: 5px; left: 0; transform: translateX(-50%); white-space: nowrap; cursor: pointer;
       color: #e0b25a; font: 700 12px/1.2 "Courier Prime", "Courier New", monospace;
       text-shadow: -1px -1px 0 #12110f, 1px -1px 0 #12110f, -1px 1px 0 #12110f, 1px 1px 0 #12110f, 0 0 4px #000;
     }
@@ -143,10 +144,35 @@
       background: #f4e7b5; border: 3px solid #1a1916; box-shadow: 0 0 0 2px #f4e7b5, 0 0 10px 3px rgba(0,0,0,.6);
     }
     .jogador .pulso {
-      position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border-radius: 50%; box-sizing: border-box;
+      position: absolute; left: -22px; top: -11px; width: 44px; height: 22px; border-radius: 50%; box-sizing: border-box;
       border: 2px solid #f4e7b5; animation: pulso 1.6s ease-out infinite;
     }
     @keyframes pulso { from { transform: scale(.4); opacity: .9; } to { transform: scale(1.3); opacity: 0; } }
+    /* figura do jogador (Figuras): pés no ponto, virada para o lado da viagem */
+    .jogador .vira {
+      position: absolute; left: 0; bottom: -3px; transform: translateX(-50%); line-height: 0; pointer-events: none;
+      filter: drop-shadow(0 0 1px #000) drop-shadow(0 2px 2px rgba(0,0,0,.75));
+    }
+    .jogador .vira.esq { transform: translateX(-50%) scaleX(-1); }
+    .jogador .mexe { display: flex; align-items: flex-end; transform-origin: 50% 100%; }
+    #mapa.z-longe .jogador .mexe { scale: .85; }
+    .jogador img { display: block; }
+    .jogador .reboque { position: relative; display: block; margin-right: -3px; }
+    .jogador .reboque img { position: absolute; left: 50%; transform: translateX(-50%); }
+    .jogador .reboque .carreta { bottom: 0; }
+    .jogador .nave { position: relative; display: block; }
+    .jogador .nave img { position: absolute; left: 50%; transform: translateX(-50%); }
+    .jogador .nave .sob { bottom: 0; }
+    .jogador .mexe.passo { animation: f-passo .45s ease-in-out infinite alternate; }
+    .jogador .mexe.pedal { animation: f-pedal .35s ease-in-out infinite alternate; }
+    .jogador .mexe.motor { animation: f-motor .14s linear infinite; }
+    .jogador .mexe.voo { animation: f-voo 1.6s ease-in-out infinite alternate; }
+    .jogador .mexe.balanca { animation: f-balanca 1.3s ease-in-out infinite alternate; }
+    @keyframes f-passo { from { transform: translateY(0) rotate(-3deg); } to { transform: translateY(-3px) rotate(3deg); } }
+    @keyframes f-pedal { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+    @keyframes f-motor { 0% { transform: translate(0, 0); } 25% { transform: translate(.6px, -1px); } 50% { transform: translate(0, .4px); } 75% { transform: translate(-.6px, -.6px); } 100% { transform: translate(0, 0); } }
+    @keyframes f-voo { from { transform: translateY(-10px) rotate(3deg); } to { transform: translateY(-15px) rotate(5deg); } }
+    @keyframes f-balanca { from { transform: rotate(-3deg); } to { transform: rotate(3deg) translateY(-2px); } }
     .destino span {
       position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; box-sizing: border-box; transform: rotate(45deg);
       border: 3px solid #f4e7b5; background: rgba(26, 25, 22, .8);
@@ -351,6 +377,7 @@
     #acampamento[hidden] { display: none; }
     #a-cena { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
     #a-cena .estacao { cursor: pointer; }
+    #a-cena .figura-veic { pointer-events: none; }
     #a-cena .estacao:hover .arte { filter: brightness(1.16) drop-shadow(0 0 5px rgba(244, 231, 181, .35)); }
     #a-cena .rotulo { cursor: pointer; font: 700 19px "Courier Prime", "Courier New", monospace; }
     #a-cena .rotulo .r-nome { fill: rgba(22, 21, 18, .9); stroke: #4a4536; stroke-width: 1.5; }
@@ -539,6 +566,7 @@
   <script src="dados/itens.js"></script>
   <script src="dados/veiculos.js"></script>
   <script src="dados/perks.js"></script>
+  <script src="figuras.js"></script>
   <script src="loot.js"></script>
   <script src="paginas.js"></script>
   <script src="dados/terreno.js"></script>
@@ -750,25 +778,24 @@
     // ---------------------------------------------------------------- veículos estacionados no mapa
     // Vários veículos no mesmo lugar viram um marcador só.
     const marcVeic = new Map(); // lugar -> { m, chave }
-    const SVG_VEIC = '<svg viewBox="0 0 20 20"><path d="M4 9l2-4h8l2 4h1v5h-2a2 2 0 0 1-4 0H9a2 2 0 0 1-4 0H3V9z"/></svg>';
     function desenhaVeiculos() {
       const fr = Inventario.frota, grupos = new Map();
       for (const v of fr) {
         if (v.comPersonagem || v.em || !v.pos) continue; // em uso, ou em cima de outro veículo
         const lugar = v.pos.lat.toFixed(4) + ',' + v.pos.lon.toFixed(4);
         const levando = fr.filter((x) => x.em === v.uid).map((x) => x.nome);
-        if (!grupos.has(lugar)) grupos.set(lugar, { pos: v.pos, nomes: [] });
+        if (!grupos.has(lugar)) grupos.set(lugar, { pos: v.pos, nomes: [], id: v.id });
         grupos.get(lugar).nomes.push(v.nome + (levando.length ? ' + ' + levando.join(', ') : ''));
       }
       for (const [lugar, g] of grupos) {
         const rot = g.nomes.length === 1 ? g.nomes[0] : `${g.nomes.length} veículos`;
         const titulo = g.nomes.join('\n');
-        const chave = rot + '|' + titulo;
+        const chave = rot + '|' + titulo + '|' + g.id;
         const atual = marcVeic.get(lugar);
         if (atual && atual.chave === chave) continue;
         if (atual) atual.m.remove();
         const m = L.marker(ponto(g.pos.lat, g.pos.lon), {
-          icon: L.divIcon({ className: 'veic-est', html: `<span class="ic" title="${esc(titulo)}">${SVG_VEIC}</span><span class="nome" title="${esc(titulo)}">${esc(rot)}</span>`, iconSize: [0, 0] }),
+          icon: L.divIcon({ className: 'veic-est', html: `<span class="fig" title="${esc(titulo)}">${Figuras.htmlEstacionado(g.id)}</span><span class="nome" title="${esc(titulo)}">${esc(rot)}</span>`, iconSize: [0, 0] }),
           zIndexOffset: 6000
         });
         const p = { ...g.pos };
