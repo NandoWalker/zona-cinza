@@ -56,8 +56,12 @@ LOTE DE 18/12 (2ª parte, aprovado pelo usuário: "perfeito, pau"):
   o sobrevivente no meio); jangada nas costas no chão ao lado; veículo levado pelo caminhão entre a Fogueira e a
   Cozinha; barco que vai junto no chão ali, ou entre a Bancada e a Fogueira quando o lugar já tem veículo. Carretinha
   não aparece (usuário não gostou); carretinha.webp ficou guardada.
-- PRÓXIMAS IMAGENS DO FLOW: 1º paisagem do camp conforme o lugar (textos passados ao usuário em 19/12); depois
-  bancadas, cidades/construções, menus.
+- FUNDO DO ACAMPAMENTO conforme o lugar (imagens do usuário, Flow): jogo/acampamento/fundo/{floresta,campo,pantano,
+  rio,estrada,cidade,zona}.webp; escolha em acampamento.js (lugarDoCamp, Acampamento.lugar). Ordem: cidade (cidade ou
+  cidade fantasma a até 0,5 km) > Zona (local mais próximo é da Zona ou a Floresta Vermelha) > beira de rio (água a até
+  0,3 km) > estrada > pântano > floresta > campo. Vila e vilarejo usam o terreno. Em tela mais larga que o palco, as
+  laterais mostram o mesmo fundo desfocado e escurecido. chao.jpg não é mais usado.
+- PRÓXIMAS IMAGENS DO FLOW: bancadas, cidades/construções, menus (uma parte por vez).
 - Partes de animais até o combate voltar: floresta, campo, pântano e cabana de caçador; Carne de Rato em rua e lixão;
   Carne de Mutante na Zona. Receita nova Carne Picada (Cozinha nv1: Carne Crua x1 + Faca).
 - Revisão de itens: 18 receitas novas e usos novos (ver dados/bancadas.js). Radiação: Carvão Ativado −15 e mais fácil
@@ -137,6 +141,7 @@ Gerador das cidades: ferramentas/mapa/gerar_cidades.py (lê locais.js + parquet 
 - Barcos acessórios (19/12): a pé com jangada nas costas atravessa; moto com Barco a Motor atravessa (gasta gasolina e
   integridade do barco); carro dá a volta por ponte; a pé com o barco da moto estacionada atravessa e o barco fica na
   margem; barco sem "Usar"; caminhão leva VAZ + barco; salvar/recarregar; save antigo com jangada em uso.
+- Fundos do acampamento (19/12): os 7 lugares escolhidos certo e exibidos; tela larga com laterais desfocadas.
 - Nível 10: escolha de perk, novo ponto no nível 11, tudo salvo ao recarregar.
 - HUD do acampamento: correto.
 - Carro Elétrico removido (pedido do usuário).
@@ -158,6 +163,8 @@ caminhão = ZAZ-968 e VAZ-2101; 1 barco por veículo; rota com 2ª travessia a p
 para com "Sem barco para atravessar a água daqui."
 Figuras: tamanho de cada figura no mapa e no acampamento (Figuras.MAPA / Figuras.CAMP), lugares delas no acampamento,
 figura do estacionado menor (80%) no zoom de longe.
+Fundos do acampamento: ordem de prioridade dos lugares, cidade só cidade/cidade fantasma a até 0,5 km, Zona pelo local
+mais próximo, água a até 0,3 km, laterais desfocadas em tela larga.
 
 ## Dicas técnicas
 - Scripts simples sem módulos; tudo em globalThis.

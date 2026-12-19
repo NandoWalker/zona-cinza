@@ -23,6 +23,36 @@
     curtume: [545, 1000], quimica: [960, 1000], alambique: [1375, 1000]
   };
   const ESCALA = 0.95;
+  // Fundo do acampamento conforme o lugar onde você acampa (imagens do usuário em acampamento/fundo).
+  // Ordem: cidade, Zona, beira d'água, estrada, pântano, floresta, campo.
+  const FUNDO_PASTA = 'acampamento/fundo/';
+  const TIPOS_CIDADE = new Set(['cidade', 'cidade_fantasma']);
+  const RAIO_CIDADE_KM = 0.5, RAIO_AGUA_KM = 0.3;
+  function distKmCamp(a, b, c, d) {
+    const R = 6371, rad = Math.PI / 180, dLa = (c - a) * rad, dLo = (d - b) * rad;
+    const h = Math.sin(dLa / 2) ** 2 + Math.cos(a * rad) * Math.cos(c * rad) * Math.sin(dLo / 2) ** 2;
+    return 2 * R * Math.asin(Math.sqrt(h));
+  }
+  function lugarDoCamp() {
+    const p = globalThis.Viagem && Viagem.posicao;
+    if (!p) return 'floresta';
+    let perto = null, dPerto = Infinity;
+    for (const l of (globalThis.LOCAIS || [])) {
+      const d = distKmCamp(p.lat, p.lon, l.lat, l.lon);
+      if (d < dPerto) { dPerto = d; perto = l; }
+      if (TIPOS_CIDADE.has(l.tipo) && d <= RAIO_CIDADE_KM) return 'cidade';
+    }
+    if (perto && (perto.zona || perto.tipo === 'floresta_vermelha')) return 'zona';
+    const T = globalThis.Terreno;
+    if (!T || !T.terrenoEm) return 'floresta';
+    if (T.aguaPerto && T.aguaPerto(p.lat, p.lon, RAIO_AGUA_KM)) return 'rio';
+    const t = T.terrenoEm(p.lat, p.lon);
+    if (t === 'agua') return 'rio';
+    if (t === 'estrada' || t === 'pantano' || t === 'floresta') return t;
+    return 'campo';
+  }
+  let lugarCamp = 'floresta';
+
   // onde fica o veículo em uso (ou você a pé): fundo do camp, entre a Bancada e o Local de Descanso
   const LUGAR_VEICULO = [1032, 386];
   let chaveFig = '';
@@ -311,6 +341,8 @@
       pecas.push(...Figuras.svgCamp(g, LUGAR_VEICULO[0], LUGAR_VEICULO[1]));
     }
     cena.querySelector('#a-estacoes').innerHTML = pecas.sort((a, b) => a.y - b.y).map((p) => p.svg).join('');
+    lugarCamp = lugarDoCamp();
+    for (const im of cena.querySelectorAll('.a-fundo')) im.setAttribute('href', FUNDO_PASTA + lugarCamp + '.webp');
     cena.querySelector('#a-rotulos').innerHTML = rot;
     atualizaHudRecursos();
   }
@@ -595,7 +627,8 @@
     raiz = document.getElementById('acampamento');
     raiz.innerHTML =
       `<svg id="a-cena" viewBox="0 0 1920 1100" preserveAspectRatio="xMidYMid meet">${ArteAcampamento.defs()}` +
-      `<image href="acampamento/chao.jpg" x="-480" y="-270" width="2880" height="1620" preserveAspectRatio="none"/>` +
+      `<image class="a-fundo a-fundo-largo" href="${FUNDO_PASTA}floresta.webp" x="-1200" y="-665" width="4320" height="2430" preserveAspectRatio="none"/>` +
+      `<image class="a-fundo" href="${FUNDO_PASTA}floresta.webp" x="-80" y="-35" width="2080" height="1170" preserveAspectRatio="none"/>` +
       `<g id="a-estacoes"></g><g id="a-rotulos"></g></svg>` +
       `<div id="a-recursos"></div>` +
       `<button id="a-mao" title="Receitas feitas à mão, sem estação">✋ À mão</button>` +
@@ -641,6 +674,7 @@
   }
 
   globalThis.Acampamento = {
+    get lugar() { return lugarCamp; },
     iniciar, abrir, fechar, alternar,
     niveis, recursos,
     get bomDescanso() { return Tempo.minutos < bomDescansoAte ? bomDescansoNivel : 0; },
