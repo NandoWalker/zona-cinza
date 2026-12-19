@@ -18,15 +18,20 @@
   };
   const asp = (id) => (ALT[id] || 320) / 640;
 
-  // largura de cada figura no acampamento (palco 1920 x 1100) e no mapa (px): tamanhos relativos entre si
-  const CAMP = {
-    pe: 120, bicicleta: 240, bicicleta_carrinho: 360, carrinho_motorizado: 370, motocicleta: 290,
-    zaz968: 350, vaz2101: 370, gaz24: 390, volga_preto: 390, uaz469: 360, uaz452: 380,
-    gaz66: 440, zil130: 460, bav485: 480, kamaz: 480, kraz255: 480, mi8: 520,
-    jangada: 230, barco_motor: 230, carretinha: 180
+  // Acampamento (palco 1920 x 1100): pessoa e veículos na mesma escala, PX_M pixels por metro.
+  // Comprimento de cada veículo em metros (pessoa: altura). Mi-8 (18,3 m) não cabe no palco: fica menor que o real.
+  const PX_M = 62;
+  const METROS = {
+    bicicleta: 1.75, bicicleta_carrinho: 2.6, carrinho_motorizado: 2.4, motocicleta: 2.2,
+    zaz968: 3.76, vaz2101: 4.07, gaz24: 4.74, volga_preto: 4.74, uaz469: 4.03, uaz452: 4.36,
+    gaz66: 5.66, zil130: 6.68, bav485: 9.54, kamaz: 7.44, kraz255: 8.65,
+    jangada: 3.0, barco_motor: 4.0, carretinha: 2.0
   };
+  const ALTURA_PESSOA = 1.75;
+  const CAMP = { pe: Math.round(ALTURA_PESSOA * PX_M / asp('pe')), mi8: 900 };
+  for (const [id, m] of Object.entries(METROS)) CAMP[id] = Math.round(m * PX_M);
   // lugares livres do palco do acampamento (x do meio, y do chão, largura máxima)
-  const LUGAR_B = [1248, 648, 200]; // entre a Fogueira e a Cozinha
+  const LUGAR_B = [1248, 648, 250]; // entre a Fogueira e a Cozinha
   const LUGAR_D = [706, 566, 165];  // entre a Bancada e a Fogueira
   const MAPA = {
     pe: 30, bicicleta: 48, bicicleta_carrinho: 68, carrinho_motorizado: 68, motocicleta: 52,
@@ -79,7 +84,8 @@
     const esq = cx - wm / 2;
     out.push({ y, svg: `<g class="figura-veic">${figura(g.id, esq, y, wm)}</g>` });
     if (g.id !== 'pe') {
-      const [jx, jy] = LUGAR_JOGADOR, wp = CAMP.pe;
+      const [jx0, jy] = LUGAR_JOGADOR, wp = CAMP.pe;
+      const jx = Math.min(jx0, cx + wm / 2 + 30); // perto da frente do veículo
       out.push({ y: jy, svg: `<g class="figura-veic">${figura('pe', jx - wp / 2, jy, wp)}</g>` });
     }
     if (g.costas) {

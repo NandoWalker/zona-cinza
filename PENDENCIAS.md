@@ -56,6 +56,10 @@ LOTE DE 18/12 (2ª parte, aprovado pelo usuário: "perfeito, pau"):
   o sobrevivente no meio); jangada nas costas no chão ao lado; veículo levado pelo caminhão entre a Fogueira e a
   Cozinha; barco que vai junto no chão ali, ou entre a Bancada e a Fogueira quando o lugar já tem veículo. Carretinha
   não aparece (usuário não gostou); carretinha.webp ficou guardada.
+  Tamanho no acampamento (19/12, usuário achou a pessoa maior que os veículos): pessoa e veículos na mesma escala,
+  62 px por metro (Figuras.PX_M), comprimento real de cada veículo (Figuras.METROS) e pessoa com 1,75 m. Mi-8 é a
+  exceção: 18,3 m não cabem no palco, fica com 900 px (≈ 14,5 m). As estações ainda não estão nessa escala; acertar
+  quando chegarem as imagens novas das bancadas.
 - FUNDO DO ACAMPAMENTO conforme o lugar (imagens do usuário, Flow): jogo/acampamento/fundo/{floresta,campo,pantano,
   rio,estrada,cidade,zona}.webp; escolha em acampamento.js (lugarDoCamp, Acampamento.lugar). Ordem: cidade (cidade ou
   cidade fantasma a até 0,5 km) > Zona (local mais próximo é da Zona ou a Floresta Vermelha) > beira de rio (água a até
@@ -163,6 +167,9 @@ caminhão = ZAZ-968 e VAZ-2101; 1 barco por veículo; rota com 2ª travessia a p
 para com "Sem barco para atravessar a água daqui."
 Figuras: tamanho de cada figura no mapa e no acampamento (Figuras.MAPA / Figuras.CAMP), lugares delas no acampamento,
 figura do estacionado menor (80%) no zoom de longe.
+Escala das figuras no acampamento: 62 px/m, pessoa 1,75 m, comprimentos de Bicicleta com Carrinho (2,6 m), Carrinho
+Motorizado (2,4 m), Motocicleta (2,2 m), Jangada (3 m), Barco a Motor (4 m); Volga Preto com a medida do GAZ-24; Mi-8
+com 900 px; com veículo, a pessoa fica a 30 px da frente dele.
 Fundos do acampamento: ordem de prioridade dos lugares, cidade só cidade/cidade fantasma a até 0,5 km, Zona pelo local
 mais próximo, água a até 0,3 km, laterais desfocadas em tela larga.
 
